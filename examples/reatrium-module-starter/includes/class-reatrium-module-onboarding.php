@@ -7,7 +7,8 @@
  * - Automatic Isolation Wall protection via post_types()
  * - Registering a WP 7+ Ability auto-discovered by Ask ReAtrium
  * - Declaring an AIGIS v2 governed agent via agents()
- * - Adding an Employee Portal tab with POST-Redirect-GET
+ * - Full 3-column Base UI (left_callback, callback, right_callback) with mobile dropdown
+ * - Plugging into whole-intranet global search (reatrium_portal_search_results)
  *
  * @package ReAtrium_Starter_Onboarding
  */
@@ -35,7 +36,7 @@ class ReAtrium_Module_Onboarding extends ReAtrium_Abstract_Module {
 	}
 
 	public function version(): string {
-		return '1.0.0';
+		return '1.1.0';
 	}
 
 	public function post_types(): array {
@@ -64,6 +65,7 @@ class ReAtrium_Module_Onboarding extends ReAtrium_Abstract_Module {
 		$loader->add_action( 'wp_abilities_api_init', $this, 'register_abilities' );
 		$loader->add_filter( 'reatrium_portal_views', $this, 'register_portal_view' );
 		$loader->add_action( 'reatrium_portal_before_render', $this, 'handle_portal_post' );
+		$loader->add_filter( 'reatrium_portal_search_results', $this, 'append_search_results', 10, 2 );
 	}
 
 	public function register_cpt(): void {
@@ -141,11 +143,40 @@ class ReAtrium_Module_Onboarding extends ReAtrium_Abstract_Module {
 
 	public function register_portal_view( array $views ): array {
 		$views['onboarding'] = [
-			'label'    => __( 'Onboarding', 'reatrium-onboarding' ),
-			'icon'     => $this->icon(),
-			'callback' => [ $this, 'render_portal_view' ],
+			'label'          => __( 'Onboarding', 'reatrium-onboarding' ),
+			'icon'           => $this->icon(),
+			'description'    => __( 'New-hire 30-day checklists & AI planner', 'reatrium-onboarding' ),
+			'callback'       => [ $this, 'render_portal_view' ],
+			'left_callback'  => [ $this, 'render_left_rail' ],
+			'right_callback' => [ $this, 'render_right_rail' ],
 		];
 		return $views;
+	}
+
+	public function append_search_results( array $groups, string $query ): array {
+		$plans = get_posts( [
+			'post_type'               => 'reatrium_onboard',
+			'post_status'             => 'publish',
+			's'                       => $query,
+			'posts_per_page'          => 4,
+			'reatrium_internal_query' => true,
+		] );
+
+		if ( ! empty( $plans ) ) {
+			$groups[] = [
+				'label' => __( 'Onboarding', 'reatrium-onboarding' ),
+				'items' => array_map(
+					static fn( WP_Post $p ) => [
+						'title' => $p->post_title,
+						'meta'  => (string) get_post_meta( $p->ID, '_reatrium_onboard_dept', true ) ?: 'General',
+						'url'   => ReAtrium_Portal::portal_url( 'onboarding' ) . '#plan-' . $p->ID,
+					],
+					$plans
+				),
+			];
+		}
+
+		return $groups;
 	}
 
 	public function handle_portal_post( string $current_view ): void {
@@ -176,6 +207,7 @@ class ReAtrium_Module_Onboarding extends ReAtrium_Abstract_Module {
 				] );
 
 				if ( $post_id && ! is_wp_error( $post_id ) ) {
+					update_post_meta( $post_id, '_reatrium_onboard_dept', $dept );
 					wp_safe_redirect( add_query_arg( 'reatrium_notice', 'onboard_created', ReAtrium_Portal::portal_url( 'onboarding' ) ) );
 					exit;
 				}
@@ -183,60 +215,171 @@ class ReAtrium_Module_Onboarding extends ReAtrium_Abstract_Module {
 		}
 	}
 
+	/**
+	 * Left Rail: Department filter list + automatic mobile dropdown.
+	 */
+	public function render_left_rail(): void {
+		$filter_dept = sanitize_text_field( wp_unslash( $_GET['dept'] ?? '' ) );
+		$departments = (array) get_option( 'reatrium_departments', [ 'General', 'Operations', 'IT', 'HR', 'Sales' ] );
+		$all_ids     = get_posts( [
+			'post_type'               => 'reatrium_onboard',
+			'post_status'             => 'publish',
+			'posts_per_page'          => 100,
+			'fields'                  => 'ids',
+			'reatrium_internal_query' => true,
+		] );
+
+		$counts = [];
+		foreach ( $departments as $d ) {
+			$counts[ $d ] = 0;
+		}
+		foreach ( $all_ids as $pid ) {
+			$d            = (string) get_post_meta( (int) $pid, '_reatrium_onboard_dept', true ) ?: 'General';
+			$counts[ $d ] = ( $counts[ $d ] ?? 0 ) + 1;
+		}
+
+		$items = [
+			[
+				'key'           => '',
+				'label'         => __( 'All Plans', 'reatrium-onboarding' ),
+				'url'           => ReAtrium_Portal::portal_url( 'onboarding' ),
+				'count'         => count( $all_ids ),
+				'divider_after' => true,
+			],
+		];
+
+		foreach ( $departments as $dept ) {
+			$items[] = [
+				'key'   => $dept,
+				'label' => $dept,
+				'url'   => add_query_arg( 'dept', $dept, ReAtrium_Portal::portal_url( 'onboarding' ) ),
+				'count' => $counts[ $dept ] ?? 0,
+				'color' => ReAtrium_Portal::dept_color( $dept ),
+			];
+		}
+
+		ReAtrium_Portal::render_filter_rail(
+			$items,
+			$filter_dept,
+			__( 'Click to filter by Department', 'reatrium-onboarding' )
+		);
+	}
+
+	/**
+	 * Right Rail: AI Onboarding Plan Generator widget.
+	 */
+	public function render_right_rail(): void {
+		$departments = (array) get_option( 'reatrium_departments', [ 'General', 'Operations', 'IT', 'HR', 'Sales' ] );
+		$total_plans = count( get_posts( [
+			'post_type'               => 'reatrium_onboard',
+			'post_status'             => 'publish',
+			'posts_per_page'          => 100,
+			'fields'                  => 'ids',
+			'reatrium_internal_query' => true,
+		] ) );
+		?>
+		<div class="ra-widget">
+			<h3><?php esc_html_e( 'At a glance', 'reatrium-onboarding' ); ?></h3>
+			<div class="ra-metrics is-two">
+				<div>
+					<div class="ra-metric-num is-accent"><?php echo esc_html( (string) $total_plans ); ?></div>
+					<div class="ra-metric-label"><?php esc_html_e( 'Active plans', 'reatrium-onboarding' ); ?></div>
+				</div>
+				<div>
+					<div class="ra-metric-num"><?php echo esc_html( (string) count( $departments ) ); ?></div>
+					<div class="ra-metric-label"><?php esc_html_e( 'Departments', 'reatrium-onboarding' ); ?></div>
+				</div>
+			</div>
+		</div>
+
+		<?php if ( current_user_can( 'edit_posts' ) ) : ?>
+			<details class="ra-composer" open>
+				<summary>
+					<span>✨ <?php esc_html_e( 'Generate onboarding plan', 'reatrium-onboarding' ); ?></span>
+					<span class="ra-composer-plus">+</span>
+				</summary>
+				<form method="post" class="ra-composer-form">
+					<?php wp_nonce_field( 'reatrium_onboard_nonce' ); ?>
+					<input type="text" name="onboard_role" required placeholder="<?php esc_attr_e( 'Role title (e.g. Systems Admin)', 'reatrium-onboarding' ); ?>">
+					<select name="onboard_dept">
+						<?php foreach ( $departments as $d ) : ?>
+							<option value="<?php echo esc_attr( $d ); ?>"><?php echo esc_html( $d ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<button type="submit" name="reatrium_create_onboard" value="1" class="ra-btn-primary">
+						✨ <?php esc_html_e( 'Generate & save plan', 'reatrium-onboarding' ); ?>
+					</button>
+				</form>
+			</details>
+		<?php endif; ?>
+		<?php
+	}
+
+	/**
+	 * Center Stage: Full-width onboarding plan cards.
+	 */
 	public function render_portal_view(): void {
 		$notice_key  = sanitize_key( wp_unslash( $_GET['reatrium_notice'] ?? '' ) );
 		$notice      = $notice_key === 'onboard_created' ? __( 'Onboarding plan created.', 'reatrium-onboarding' ) : '';
-		$departments = (array) get_option( 'reatrium_departments', [ 'General', 'Operations', 'IT', 'HR', 'Sales' ] );
-		$plans       = get_posts( [
+		$filter_dept = sanitize_text_field( wp_unslash( $_GET['dept'] ?? '' ) );
+
+		$args = [
 			'post_type'               => 'reatrium_onboard',
 			'post_status'             => 'publish',
 			'posts_per_page'          => 20,
 			'orderby'                 => 'date',
 			'order'                   => 'DESC',
 			'reatrium_internal_query' => true,
-		] );
+		];
+		if ( $filter_dept !== '' ) {
+			$args['meta_query'] = [
+				[
+					'key'   => '_reatrium_onboard_dept',
+					'value' => $filter_dept,
+				],
+			];
+		}
+
+		$plans = get_posts( $args );
 		?>
 		<?php if ( $notice !== '' ) : ?>
 			<div class="reatrium-alert is-ok"><?php echo esc_html( $notice ); ?></div>
 		<?php endif; ?>
 
-		<?php if ( current_user_can( 'edit_posts' ) ) : ?>
-			<div class="reatrium-card">
-				<h2><?php esc_html_e( 'Generate a New-Hire Onboarding Plan', 'reatrium-onboarding' ); ?></h2>
-				<form method="post">
-					<?php wp_nonce_field( 'reatrium_onboard_nonce' ); ?>
-					<div class="reatrium-field">
-						<label><?php esc_html_e( 'Role Title', 'reatrium-onboarding' ); ?></label>
-						<input type="text" name="onboard_role" required placeholder="<?php esc_attr_e( 'e.g. Account Executive or Systems Administrator', 'reatrium-onboarding' ); ?>">
-					</div>
-					<div class="reatrium-field">
-						<label><?php esc_html_e( 'Department', 'reatrium-onboarding' ); ?></label>
-						<select name="onboard_dept">
-							<?php foreach ( $departments as $d ) : ?>
-								<option value="<?php echo esc_attr( $d ); ?>"><?php echo esc_html( $d ); ?></option>
-							<?php endforeach; ?>
-						</select>
-					</div>
-					<button type="submit" name="reatrium_create_onboard" value="1" class="reatrium-btn reatrium-btn-primary">
-						✨ <?php esc_html_e( 'Generate & Save Plan', 'reatrium-onboarding' ); ?>
-					</button>
-				</form>
+		<?php if ( empty( $plans ) ) : ?>
+			<div class="ra-widget">
+				<p class="reatrium-muted" style="margin:0;"><?php esc_html_e( 'No onboarding plans found for this filter.', 'reatrium-onboarding' ); ?></p>
 			</div>
-		<?php endif; ?>
-
-		<div class="reatrium-card">
-			<h2><?php esc_html_e( 'Active Onboarding Plans', 'reatrium-onboarding' ); ?></h2>
-			<?php if ( empty( $plans ) ) : ?>
-				<p class="reatrium-muted"><?php esc_html_e( 'No onboarding plans created yet.', 'reatrium-onboarding' ); ?></p>
-			<?php else : ?>
-				<?php foreach ( $plans as $plan ) : ?>
-					<div class="reatrium-list-item">
-						<strong><?php echo esc_html( $plan->post_title ); ?></strong>
-						<div><?php echo wp_kses_post( wpautop( $plan->post_content ) ); ?></div>
+		<?php else : ?>
+			<?php foreach ( $plans as $plan ) : ?>
+				<?php
+				$dept        = (string) get_post_meta( $plan->ID, '_reatrium_onboard_dept', true ) ?: 'General';
+				$author_name = (string) get_the_author_meta( 'display_name', (int) $plan->post_author );
+				?>
+				<article class="ra-card" id="plan-<?php echo esc_attr( $plan->ID ); ?>">
+					<div class="ra-post-inner">
+						<div class="ra-post-avatar" aria-hidden="true"><?php echo esc_html( ReAtrium_Portal::user_initials( $author_name ) ); ?></div>
+						<div class="ra-post-content">
+							<div class="ra-post-meta-row">
+								<div class="ra-post-byline">
+									<strong><?php echo esc_html( $author_name ); ?></strong>
+									<span><?php esc_html_e( 'in', 'reatrium-onboarding' ); ?></span>
+									<span class="ra-post-cat">
+										<span class="ra-dot" style="background:<?php echo esc_attr( ReAtrium_Portal::dept_color( $dept ) ); ?>;"></span>
+										<?php echo esc_html( $dept ); ?>
+									</span>
+								</div>
+								<span class="ra-post-right-meta"><?php echo esc_html( get_the_date( 'M j', $plan ) ); ?></span>
+							</div>
+							<h2 class="ra-post-title"><?php echo esc_html( $plan->post_title ); ?></h2>
+							<div class="ra-post-body">
+								<?php echo wp_kses_post( wpautop( $plan->post_content ) ); ?>
+							</div>
+						</div>
 					</div>
-				<?php endforeach; ?>
-			<?php endif; ?>
-		</div>
+				</article>
+			<?php endforeach; ?>
+		<?php endif; ?>
 		<?php
 	}
 }
