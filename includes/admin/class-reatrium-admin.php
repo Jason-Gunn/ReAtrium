@@ -185,19 +185,32 @@ class ReAtrium_Admin {
 				$notice     = __( 'Access & Isolation settings saved.', 'reatrium' );
 			}
 
-			// Save Branding tab.
+			// Save Branding & Theme tab.
 			if ( isset( $_POST['reatrium_save_branding'] ) && check_admin_referer( 'reatrium_settings_branding_nonce' ) ) {
-				$company = sanitize_text_field( wp_unslash( $_POST['company_name'] ?? '' ) );
-				$depts   = array_values( array_filter( array_map( 'trim', explode( ',', sanitize_text_field( wp_unslash( $_POST['departments'] ?? '' ) ) ) ) ) );
-				$accent  = sanitize_hex_color( wp_unslash( $_POST['accent_color'] ?? '#e8420a' ) ) ?: '#e8420a';
-				$logo    = esc_url_raw( trim( (string) wp_unslash( $_POST['logo_url'] ?? '' ) ) );
+				$company         = sanitize_text_field( wp_unslash( $_POST['company_name'] ?? '' ) );
+				$depts           = array_values( array_filter( array_map( 'trim', explode( ',', sanitize_text_field( wp_unslash( $_POST['departments'] ?? '' ) ) ) ) ) );
+				$accent          = sanitize_hex_color( wp_unslash( $_POST['accent_color'] ?? '#6c6ff5' ) ) ?: '#6c6ff5';
+				$logo            = esc_url_raw( trim( (string) wp_unslash( $_POST['logo_url'] ?? '' ) ) );
+				$default_theme   = sanitize_key( wp_unslash( $_POST['default_theme'] ?? 'midnight' ) );
+				$allow_user      = ! empty( $_POST['allow_user_theme'] ) ? '1' : '0';
+				$override_accent = ! empty( $_POST['override_preset_accent'] ) ? '1' : '0';
+				$custom_css      = trim( wp_strip_all_tags( (string) wp_unslash( $_POST['custom_portal_css'] ?? '' ) ) );
+
+				$presets = ReAtrium_Module_Theming::get_presets();
+				if ( ! isset( $presets[ $default_theme ] ) ) {
+					$default_theme = 'midnight';
+				}
 
 				update_option( 'reatrium_company_name', $company ?: get_bloginfo( 'name' ) );
 				update_option( 'reatrium_departments', $depts ?: [ 'General' ] );
 				update_option( 'reatrium_accent_color', $accent );
 				update_option( 'reatrium_logo_url', $logo );
+				update_option( 'reatrium_default_theme', $default_theme );
+				update_option( 'reatrium_allow_user_theme', $allow_user );
+				update_option( 'reatrium_override_preset_accent', $override_accent );
+				update_option( 'reatrium_custom_portal_css', $custom_css );
 				$active_tab = 'branding';
-				$notice     = __( 'Branding settings saved.', 'reatrium' );
+				$notice     = __( 'Branding & Theme settings saved.', 'reatrium' );
 			}
 		}
 

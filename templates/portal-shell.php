@@ -90,25 +90,34 @@ $right_rail_html = trim( (string) ob_get_clean() );
 
 $body_classes = (array) apply_filters( 'reatrium_portal_body_classes', [ 'reatrium-body' ], $current_view );
 $search_nonce = wp_create_nonce( 'reatrium_portal_search' );
+$theme_nonce  = wp_create_nonce( 'reatrium_theme_nonce' );
 $ajax_url     = admin_url( 'admin-ajax.php' );
+
+$theming_active    = ReAtrium_Module_Registry::instance()->is_enabled( 'theming' );
+$theme_presets     = $theming_active ? ReAtrium_Module_Theming::get_presets() : [];
+$active_preset     = $theming_active ? ReAtrium_Module_Theming::get_active_preset_slug( (int) $current_user->ID ) : '';
+$active_theme_mode = ( $theming_active && isset( $theme_presets[ $active_preset ]['mode'] ) ) ? (string) $theme_presets[ $active_preset ]['mode'] : 'dark';
+$allow_theme_pick  = $theming_active ? ReAtrium_Module_Theming::user_switching_allowed() : true;
 ?>
 <!DOCTYPE html>
-<html <?php language_attributes(); ?> data-theme="dark">
+<html <?php language_attributes(); ?> data-theme="<?php echo esc_attr( $active_theme_mode ); ?>"<?php echo $active_preset !== '' ? ' data-ra-preset="' . esc_attr( $active_preset ) . '"' : ''; ?>>
 <head>
 	<meta charset="<?php bloginfo( 'charset' ); ?>">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title><?php echo esc_html( $active_meta['label'] ); ?> — <?php echo esc_html( $company_name ); ?></title>
 	<link rel="icon" type="image/svg+xml" href="<?php echo esc_url( $default_logo ); ?>">
-	<script>
-		(function(){
-			try {
-				var t = localStorage.getItem('ra_portal_theme');
-				if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
-			} catch (e) {}
-		})();
-	</script>
+	<?php if ( ! $theming_active ) : ?>
+		<script>
+			(function(){
+				try {
+					var t = localStorage.getItem('ra_portal_theme');
+					if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+				} catch (e) {}
+			})();
+		</script>
+	<?php endif; ?>
 	<link rel="stylesheet" href="<?php echo esc_url( REATRIUM_PLUGIN_URL . 'assets/css/portal.css?ver=' . REATRIUM_VERSION ); ?>">
-	<?php if ( strtolower( $accent_color ) !== '#6c6ff5' && strtolower( $accent_color ) !== '#e8420a' ) : ?>
+	<?php if ( ! $theming_active && strtolower( $accent_color ) !== '#6c6ff5' && strtolower( $accent_color ) !== '#e8420a' ) : ?>
 		<style>
 			:root, [data-theme="dark"], [data-theme="light"] {
 				--ra-accent: <?php echo esc_html( $accent_color ); ?>;
@@ -278,13 +287,53 @@ $ajax_url     = admin_url( 'admin-ajax.php' );
 							</div>
 						</div>
 
-						<!-- Dark / Light Theme Toggle -->
-						<button class="ra-icon-btn" id="raThemeToggle" type="button" title="<?php esc_attr_e( 'Switch dark / light theme', 'reatrium' ); ?>" aria-label="<?php esc_attr_e( 'Switch theme', 'reatrium' ); ?>">
-							<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-								<circle cx="12" cy="12" r="9"></circle>
-								<path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"></path>
-							</svg>
-						</button>
+						<!-- Theme Picker (when Theming module is active) or Quick Dark/Light Toggle -->
+						<?php if ( $allow_theme_pick ) : ?>
+							<?php if ( $theming_active && ! empty( $theme_presets ) ) : ?>
+								<div class="ra-popover-anchor">
+									<button class="ra-icon-btn" id="raThemePickerBtn" type="button" title="<?php esc_attr_e( 'Switch portal theme', 'reatrium' ); ?>" aria-expanded="false" aria-haspopup="menu">
+										<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+											<circle cx="12" cy="12" r="9"></circle>
+											<path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"></path>
+										</svg>
+									</button>
+									<div class="ra-popover" id="raThemeMenu" role="menu" data-ajax-url="<?php echo esc_url( $ajax_url ); ?>" data-nonce="<?php echo esc_attr( $theme_nonce ); ?>">
+										<div class="ra-popover-head">
+											<div class="ra-popover-name"><?php esc_html_e( 'Appearance', 'reatrium' ); ?></div>
+											<div class="ra-popover-sub"><?php esc_html_e( 'Choose your portal theme', 'reatrium' ); ?></div>
+										</div>
+										<?php foreach ( $theme_presets as $slug => $preset ) : ?>
+											<?php $is_current = $slug === $active_preset; ?>
+											<button
+												class="ra-menu-item ra-theme-option<?php echo $is_current ? ' is-active' : ''; ?>"
+												type="button"
+												role="menuitemradio"
+												aria-checked="<?php echo $is_current ? 'true' : 'false'; ?>"
+												data-ra-set-preset="<?php echo esc_attr( $slug ); ?>"
+												data-ra-set-mode="<?php echo esc_attr( $preset['mode'] ?? 'dark' ); ?>"
+											>
+												<span style="display:inline-flex;align-items:center;gap:8px;">
+													<span class="ra-swatch-group" aria-hidden="true">
+														<?php foreach ( (array) ( $preset['swatches'] ?? [] ) as $hex ) : ?>
+															<span class="ra-swatch" style="background:<?php echo esc_attr( $hex ); ?>;"></span>
+														<?php endforeach; ?>
+													</span>
+													<span><?php echo esc_html( $preset['label'] ); ?></span>
+												</span>
+												<span class="ra-theme-check" aria-hidden="true"><?php echo $is_current ? '✓' : ''; ?></span>
+											</button>
+										<?php endforeach; ?>
+									</div>
+								</div>
+							<?php else : ?>
+								<button class="ra-icon-btn" id="raThemeToggle" type="button" title="<?php esc_attr_e( 'Switch dark / light theme', 'reatrium' ); ?>" aria-label="<?php esc_attr_e( 'Switch theme', 'reatrium' ); ?>">
+									<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+										<circle cx="12" cy="12" r="9"></circle>
+										<path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"></path>
+									</svg>
+								</button>
+							<?php endif; ?>
+						<?php endif; ?>
 					</div>
 
 					<!-- User Avatar & User Menu -->
@@ -307,9 +356,11 @@ $ajax_url     = admin_url( 'admin-ajax.php' );
 									<span>⚙ <?php esc_html_e( 'WP Admin & Settings', 'reatrium' ); ?></span>
 								</a>
 							<?php endif; ?>
-							<button class="ra-menu-item" id="raThemeMenuAction" type="button" role="menuitem">
-								<span>🌗 <?php esc_html_e( 'Switch Theme', 'reatrium' ); ?></span>
-							</button>
+							<?php if ( $allow_theme_pick && ! $theming_active ) : ?>
+								<button class="ra-menu-item" id="raThemeMenuAction" type="button" role="menuitem">
+									<span>🌗 <?php esc_html_e( 'Switch Theme', 'reatrium' ); ?></span>
+								</button>
+							<?php endif; ?>
 							<div class="ra-filter-divider" style="margin:4px 6px;"></div>
 							<a class="ra-menu-item is-danger" href="<?php echo esc_url( wp_logout_url( home_url( '/' ) ) ); ?>" role="menuitem">
 								<span>↪ <?php esc_html_e( 'Log out', 'reatrium' ); ?></span>

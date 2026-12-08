@@ -17,7 +17,7 @@
 		document.querySelectorAll('.ra-popover.is-open').forEach(function (el) {
 			el.classList.remove('is-open');
 		});
-		document.querySelectorAll('[aria-expanded="true"][data-ra-popover-btn], #raAlertsBtn, #raUserBtn').forEach(function (btn) {
+		document.querySelectorAll('[aria-expanded="true"][data-ra-popover-btn], #raAlertsBtn, #raUserBtn, #raThemePickerBtn').forEach(function (btn) {
 			btn.setAttribute('aria-expanded', 'false');
 		});
 	}
@@ -62,7 +62,7 @@
 		});
 	}
 
-	// 3. Dark / Light Theme Toggle
+	// 3. Dark / Light Theme Toggle (fallback) & Built-in Theme Preset Picker
 	function toggleTheme() {
 		var current = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
 		var next = current === 'dark' ? 'light' : 'dark';
@@ -78,6 +78,43 @@
 		themeMenuAction.addEventListener('click', function () {
 			toggleTheme();
 			closeAllPopovers();
+		});
+	}
+
+	var themeMenu = document.getElementById('raThemeMenu');
+	if (themeMenu) {
+		themeMenu.querySelectorAll('[data-ra-set-preset]').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				var slug = btn.getAttribute('data-ra-set-preset');
+				var mode = btn.getAttribute('data-ra-set-mode') || 'dark';
+				document.documentElement.setAttribute('data-ra-preset', slug);
+				document.documentElement.setAttribute('data-theme', mode);
+
+				themeMenu.querySelectorAll('[data-ra-set-preset]').forEach(function (opt) {
+					var active = opt === btn;
+					opt.classList.toggle('is-active', active);
+					opt.setAttribute('aria-checked', String(active));
+					var chk = opt.querySelector('.ra-theme-check');
+					if (chk) chk.textContent = active ? '✓' : '';
+				});
+
+				closeAllPopovers();
+
+				var ajaxUrl = themeMenu.getAttribute('data-ajax-url');
+				var nonce = themeMenu.getAttribute('data-nonce');
+				if (ajaxUrl && nonce) {
+					var body = new URLSearchParams();
+					body.set('action', 'reatrium_save_user_theme');
+					body.set('nonce', nonce);
+					body.set('preset', slug);
+					fetch(ajaxUrl, {
+						method: 'POST',
+						credentials: 'same-origin',
+						headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+						body: body.toString()
+					}).catch(function () {});
+				}
+			});
 		});
 	}
 
@@ -97,6 +134,7 @@
 	}
 	wirePopover(document.getElementById('raAlertsBtn'), document.getElementById('raAlertsMenu'));
 	wirePopover(document.getElementById('raUserBtn'), document.getElementById('raUserMenu'));
+	wirePopover(document.getElementById('raThemePickerBtn'), document.getElementById('raThemeMenu'));
 
 	document.querySelectorAll('[data-ra-popover-target]').forEach(function (btn) {
 		var target = document.getElementById(btn.getAttribute('data-ra-popover-target'));

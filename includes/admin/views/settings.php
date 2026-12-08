@@ -26,7 +26,7 @@ $tabs = [
 if ( $is_admin ) {
 	$tabs['modules']  = __( 'Modules', 'reatrium' );
 	$tabs['access']   = __( 'Access & Isolation', 'reatrium' );
-	$tabs['branding'] = __( 'Branding', 'reatrium' );
+	$tabs['branding'] = __( 'Branding & Theme', 'reatrium' );
 }
 if ( ! isset( $tabs[ $active_tab ] ) ) {
 	$active_tab = 'overview';
@@ -241,12 +241,18 @@ if ( ! isset( $tabs[ $active_tab ] ) ) {
 
 	<?php elseif ( $active_tab === 'branding' && $is_admin ) : ?>
 		<?php
-		$company_name = (string) get_option( 'reatrium_company_name', get_bloginfo( 'name' ) );
-		$departments  = (array) get_option( 'reatrium_departments', [ 'General', 'Operations', 'IT', 'HR', 'Sales' ] );
-		$accent_color = sanitize_hex_color( (string) get_option( 'reatrium_accent_color', '#e8420a' ) ) ?: '#e8420a';
-		$logo_url     = (string) get_option( 'reatrium_logo_url', '' );
+		$company_name    = (string) get_option( 'reatrium_company_name', get_bloginfo( 'name' ) );
+		$departments     = (array) get_option( 'reatrium_departments', [ 'General', 'Operations', 'IT', 'HR', 'Sales' ] );
+		$accent_color    = sanitize_hex_color( (string) get_option( 'reatrium_accent_color', '#6c6ff5' ) ) ?: '#6c6ff5';
+		$logo_url        = (string) get_option( 'reatrium_logo_url', '' );
+		$default_theme   = (string) get_option( 'reatrium_default_theme', 'midnight' );
+		$allow_user      = get_option( 'reatrium_allow_user_theme', '1' ) === '1';
+		$override_accent = get_option( 'reatrium_override_preset_accent', '0' ) === '1';
+		$custom_css      = (string) get_option( 'reatrium_custom_portal_css', '' );
+		$presets         = ReAtrium_Module_Theming::get_presets();
+		$theming_enabled = $registry->is_enabled( 'theming' );
 		?>
-		<form method="post" style="max-width:740px;">
+		<form method="post" style="max-width:780px;">
 			<?php wp_nonce_field( 'reatrium_settings_branding_nonce' ); ?>
 			<input type="hidden" name="reatrium_save_branding" value="1">
 
@@ -263,22 +269,63 @@ if ( ! isset( $tabs[ $active_tab ] ) ) {
 					</td>
 				</tr>
 				<tr>
-					<th><label for="accent_color"><?php esc_html_e( 'Portal Accent Color', 'reatrium' ); ?></label></th>
-					<td>
-						<input type="color" id="accent_color" name="accent_color" value="<?php echo esc_attr( $accent_color ); ?>">
-						<span class="description" style="margin-left:8px;"><?php esc_html_e( 'Default: #e8420a (ReAtrium brand vermilion)', 'reatrium' ); ?></span>
-					</td>
-				</tr>
-				<tr>
 					<th><label for="logo_url"><?php esc_html_e( 'Custom Company Logo URL', 'reatrium' ); ?></label></th>
 					<td>
 						<input type="url" id="logo_url" name="logo_url" class="large-text" value="<?php echo esc_attr( $logo_url ); ?>" placeholder="<?php echo esc_attr( REATRIUM_PLUGIN_URL . 'assets/img/reatrium-logo.svg' ); ?>">
 						<p class="description"><?php esc_html_e( 'Leave blank to use the built-in ReAtrium logo mark in the employee portal sidebar.', 'reatrium' ); ?></p>
 					</td>
 				</tr>
+				<tr>
+					<th><?php esc_html_e( 'Default Portal Theme', 'reatrium' ); ?></th>
+					<td>
+						<?php if ( ! $theming_enabled ) : ?>
+							<p class="description" style="color:#b45309;margin-top:0;">
+								<?php esc_html_e( 'The built-in Portal Theming module is currently disabled in the Modules tab. Enable it to apply curated presets.', 'reatrium' ); ?>
+							</p>
+						<?php endif; ?>
+						<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px;margin-bottom:10px;">
+							<?php foreach ( $presets as $slug => $preset ) : ?>
+								<label style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border:1px solid <?php echo $default_theme === $slug ? '#4f46e5' : '#cbd5e1'; ?>;border-radius:8px;background:#fff;cursor:pointer;">
+									<span style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;">
+										<input type="radio" name="default_theme" value="<?php echo esc_attr( $slug ); ?>" <?php checked( $default_theme, $slug ); ?>>
+										<?php echo esc_html( $preset['label'] ); ?>
+									</span>
+									<span style="display:inline-flex;gap:3px;">
+										<?php foreach ( (array) ( $preset['swatches'] ?? [] ) as $hex ) : ?>
+											<span style="width:10px;height:10px;border-radius:50%;background:<?php echo esc_attr( $hex ); ?>;border:1px solid rgba(0,0,0,0.18);"></span>
+										<?php endforeach; ?>
+									</span>
+								</label>
+							<?php endforeach; ?>
+						</div>
+						<label style="display:block;margin-top:6px;">
+							<input type="checkbox" name="allow_user_theme" value="1" <?php checked( $allow_user ); ?>>
+							<?php esc_html_e( 'Allow employees to choose their own theme preset in the portal topbar', 'reatrium' ); ?>
+						</label>
+					</td>
+				</tr>
+				<tr>
+					<th><label for="accent_color"><?php esc_html_e( 'Custom Brand Accent Color', 'reatrium' ); ?></label></th>
+					<td>
+						<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+							<input type="color" id="accent_color" name="accent_color" value="<?php echo esc_attr( $accent_color ); ?>">
+							<label>
+								<input type="checkbox" name="override_preset_accent" value="1" <?php checked( $override_accent ); ?>>
+								<?php esc_html_e( 'Override theme preset accent colors with this brand color', 'reatrium' ); ?>
+							</label>
+						</div>
+					</td>
+				</tr>
+				<tr>
+					<th><label for="custom_portal_css"><?php esc_html_e( 'Custom Portal CSS', 'reatrium' ); ?></label></th>
+					<td>
+						<textarea id="custom_portal_css" name="custom_portal_css" rows="4" class="large-text code" placeholder=":root { --ra-rail-w: 270px; }"><?php echo esc_textarea( $custom_css ); ?></textarea>
+						<p class="description"><?php esc_html_e( 'Optional CSS overrides appended to the portal shell (also shared with AIGIS when using the Base UI).', 'reatrium' ); ?></p>
+					</td>
+				</tr>
 			</table>
 
-			<?php submit_button( __( 'Save Branding Settings', 'reatrium' ) ); ?>
+			<?php submit_button( __( 'Save Branding & Theme Settings', 'reatrium' ) ); ?>
 		</form>
 	<?php endif; ?>
 </div>

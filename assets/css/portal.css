@@ -559,7 +559,18 @@ button, input, textarea, select { font: inherit; color: inherit; }
 	text-align: left;
 }
 .ra-menu-item:hover { background: var(--ra-surface-2); color: var(--ra-text); }
+.ra-menu-item.is-active { background: var(--ra-accent-soft); color: var(--ra-accent-text); font-weight: 600; }
 .ra-menu-item.is-danger { color: var(--ra-danger-fg); }
+
+.ra-swatch-group { display: inline-flex; gap: 3px; align-items: center; }
+.ra-swatch {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	border: 1px solid rgba(148, 163, 184, 0.35);
+	display: inline-block;
+}
+.ra-theme-check { font-size: 12px; font-weight: 700; color: var(--ra-accent-text); }
 
 .ra-alert-item {
 	padding: 9px 10px;

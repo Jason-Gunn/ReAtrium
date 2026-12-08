@@ -56,6 +56,7 @@ function reatrium_load_dependencies(): void {
 	require_once REATRIUM_PLUGIN_DIR . 'includes/modules/class-reatrium-module-directory.php';
 	require_once REATRIUM_PLUGIN_DIR . 'includes/modules/class-reatrium-module-requests.php';
 	require_once REATRIUM_PLUGIN_DIR . 'includes/modules/class-reatrium-module-public-ai.php';
+	require_once REATRIUM_PLUGIN_DIR . 'includes/modules/class-reatrium-module-theming.php';
 
 	// Admin & Setup Wizard.
 	if ( is_admin() ) {

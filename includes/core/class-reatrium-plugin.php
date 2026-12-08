@@ -35,6 +35,7 @@ class ReAtrium_Plugin {
 		$registry->register( new ReAtrium_Module_Directory() );
 		$registry->register( new ReAtrium_Module_Requests() );
 		$registry->register( new ReAtrium_Module_Public_AI() );
+		$registry->register( new ReAtrium_Module_Theming() );
 		$registry->boot_enabled( $this->loader );
 
 		// Admin Setup Wizard & Settings.
