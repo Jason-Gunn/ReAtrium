@@ -360,11 +360,20 @@ class ReAtrium_Module_KB extends ReAtrium_Abstract_Module {
 		];
 	}
 
+	private ?array $qa_result     = null;
+	private ?array $sop_result    = null;
+	private string $question      = '';
+	private string $selected_dept = '';
+	private string $sop_title_in  = '';
+
 	public function register_portal_view( array $views ): array {
 		$views['handbook'] = [
-			'label'    => __( 'Handbook & AI', 'reatrium' ),
-			'icon'     => '📚',
-			'callback' => [ $this, 'render_portal_view' ],
+			'label'          => __( 'Handbook & AI', 'reatrium' ),
+			'icon'           => '📚',
+			'description'    => __( 'Policies, SOPs, AI Q&A & SOP drafting', 'reatrium' ),
+			'callback'       => [ $this, 'render_portal_view' ],
+			'left_callback'  => [ $this, 'render_left_rail' ],
+			'right_callback' => [ $this, 'render_right_rail' ],
 		];
 		return $views;
 	}
@@ -397,35 +406,185 @@ class ReAtrium_Module_KB extends ReAtrium_Abstract_Module {
 				}
 			}
 		}
-	}
-
-	public function render_portal_view(): void {
-		$qa_result     = null;
-		$sop_result    = null;
-		$question      = '';
-		$selected_dept = '';
-		$notice_key    = sanitize_key( wp_unslash( $_GET['reatrium_notice'] ?? '' ) );
-		$created_msg   = $notice_key === 'kb_published' ? __( 'Handbook article published.', 'reatrium' ) : '';
-
 		if ( isset( $_POST['reatrium_ask_kb'] ) && check_admin_referer( 'reatrium_ask_kb_nonce' ) ) {
-			$question      = sanitize_text_field( wp_unslash( $_POST['kb_question'] ?? '' ) );
-			$selected_dept = sanitize_text_field( wp_unslash( $_POST['kb_filter_dept'] ?? '' ) );
-			$qa_result     = $this->execute_ask_handbook( [
-				'question'   => $question,
-				'department' => $selected_dept,
+			$this->question      = sanitize_text_field( wp_unslash( $_POST['kb_question'] ?? '' ) );
+			$this->selected_dept = sanitize_text_field( wp_unslash( $_POST['kb_filter_dept'] ?? '' ) );
+			$this->qa_result     = $this->execute_ask_handbook( [
+				'question'   => $this->question,
+				'department' => $this->selected_dept,
 			] );
 		}
 
-		$sop_title_in = '';
 		if ( isset( $_POST['reatrium_draft_sop'] ) && check_admin_referer( 'reatrium_draft_sop_nonce' ) && current_user_can( 'edit_posts' ) ) {
-			$sop_title_in = sanitize_text_field( wp_unslash( $_POST['sop_title'] ?? '' ) );
-			$sop_notes    = sanitize_textarea_field( wp_unslash( $_POST['sop_notes'] ?? '' ) );
-			$sop_result   = $this->execute_draft_sop( [
-				'title' => $sop_title_in,
+			$this->sop_title_in = sanitize_text_field( wp_unslash( $_POST['sop_title'] ?? '' ) );
+			$sop_notes          = sanitize_textarea_field( wp_unslash( $_POST['sop_notes'] ?? '' ) );
+			$this->sop_result   = $this->execute_draft_sop( [
+				'title' => $this->sop_title_in,
 				'notes' => $sop_notes,
 			] );
 		}
+	}
 
+	/**
+	 * Left Rail: Department filter list with article counts + mobile dropdown.
+	 */
+	public function render_left_rail(): void {
+		$browse_dept = sanitize_text_field( wp_unslash( $_GET['dept'] ?? '' ) );
+		$departments = (array) get_option( 'reatrium_departments', [ 'General', 'Operations', 'IT', 'HR', 'Sales' ] );
+
+		$all_docs = get_posts( [
+			'post_type'               => 'reatrium_kb',
+			'post_status'             => 'publish',
+			'posts_per_page'          => 200,
+			'fields'                  => 'ids',
+			'reatrium_internal_query' => true,
+		] );
+
+		$counts = [];
+		foreach ( $departments as $d ) {
+			$counts[ $d ] = 0;
+		}
+		foreach ( $all_docs as $doc_id ) {
+			$terms = wp_get_post_terms( (int) $doc_id, 'reatrium_department', [ 'fields' => 'names' ] );
+			$dept  = ( is_array( $terms ) && ! empty( $terms ) ) ? (string) $terms[0] : 'General';
+			$counts[ $dept ] = ( $counts[ $dept ] ?? 0 ) + 1;
+		}
+
+		$items = [
+			[
+				'key'           => '',
+				'label'         => __( 'All Departments', 'reatrium' ),
+				'url'           => ReAtrium_Portal::portal_url( 'handbook' ),
+				'count'         => count( $all_docs ),
+				'divider_after' => true,
+			],
+		];
+
+		foreach ( $departments as $dept ) {
+			$items[] = [
+				'key'   => $dept,
+				'label' => $dept,
+				'url'   => add_query_arg( 'dept', $dept, ReAtrium_Portal::portal_url( 'handbook' ) ),
+				'count' => $counts[ $dept ] ?? 0,
+				'color' => ReAtrium_Portal::dept_color( $dept ),
+			];
+		}
+
+		ReAtrium_Portal::render_filter_rail(
+			$items,
+			$browse_dept,
+			__( 'Click to filter by Department', 'reatrium' )
+		);
+	}
+
+	/**
+	 * Right Rail: Ask Handbook AI widget, Draft SOP with AI, and Add Article composer.
+	 */
+	public function render_right_rail(): void {
+		$departments = (array) get_option( 'reatrium_departments', [ 'General', 'Operations', 'IT', 'HR', 'Sales' ] );
+		?>
+		<div class="ra-widget">
+			<h3><?php esc_html_e( 'Ask the handbook', 'reatrium' ); ?></h3>
+			<p class="ra-widget-desc"><?php esc_html_e( 'Get cited answers straight from your company SOPs and policies.', 'reatrium' ); ?></p>
+			<form method="post" style="display:flex;flex-direction:column;gap:8px;">
+				<?php wp_nonce_field( 'reatrium_ask_kb_nonce' ); ?>
+				<input type="text" name="kb_question" class="ra-input" value="<?php echo esc_attr( $this->question ); ?>" placeholder="<?php esc_attr_e( 'e.g. PTO policy or VPN setup?', 'reatrium' ); ?>" required>
+				<select name="kb_filter_dept" class="ra-input">
+					<option value=""><?php esc_html_e( 'All Departments', 'reatrium' ); ?></option>
+					<?php foreach ( $departments as $dept ) : ?>
+						<option value="<?php echo esc_attr( $dept ); ?>" <?php selected( $this->selected_dept, $dept ); ?>><?php echo esc_html( $dept ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<button type="submit" name="reatrium_ask_kb" value="1" class="ra-btn-primary">
+					✨ <?php esc_html_e( 'Ask AI', 'reatrium' ); ?>
+				</button>
+			</form>
+			<?php if ( is_array( $this->qa_result ) ) : ?>
+				<div class="reatrium-ai-box">
+					<?php echo wp_kses_post( wpautop( esc_html( $this->qa_result['answer'] ) ) ); ?>
+					<?php if ( ! empty( $this->qa_result['sources'] ) ) : ?>
+						<p class="reatrium-muted" style="margin-top:8px;">
+							<strong><?php esc_html_e( 'Sources:', 'reatrium' ); ?></strong>
+							<?php
+							echo esc_html(
+								implode(
+									', ',
+									array_map( static fn( $s ) => '#' . $s['id'] . ' ' . $s['title'], $this->qa_result['sources'] )
+								)
+							);
+							?>
+						</p>
+					<?php endif; ?>
+				</div>
+			<?php endif; ?>
+		</div>
+
+		<?php if ( current_user_can( 'edit_posts' ) ) : ?>
+			<details class="ra-composer" <?php echo is_array( $this->sop_result ) ? 'open' : ''; ?>>
+				<summary>
+					<span>✨ <?php esc_html_e( 'Draft an SOP with AI', 'reatrium' ); ?></span>
+					<span class="ra-composer-plus">+</span>
+				</summary>
+				<div class="ra-composer-form">
+					<form method="post" style="display:flex;flex-direction:column;gap:8px;">
+						<?php wp_nonce_field( 'reatrium_draft_sop_nonce' ); ?>
+						<input type="text" name="sop_title" value="<?php echo esc_attr( $this->sop_title_in ); ?>" placeholder="<?php esc_attr_e( 'SOP title...', 'reatrium' ); ?>" required>
+						<textarea name="sop_notes" rows="3" placeholder="<?php esc_attr_e( 'Rough bullet points / notes...', 'reatrium' ); ?>" required></textarea>
+						<button type="submit" name="reatrium_draft_sop" value="1" class="ra-btn-primary">
+							✨ <?php esc_html_e( 'Generate SOP draft', 'reatrium' ); ?>
+						</button>
+					</form>
+					<?php if ( is_array( $this->sop_result ) ) : ?>
+						<div class="reatrium-ai-box">
+							<?php echo wp_kses_post( wpautop( esc_html( $this->sop_result['draft'] ) ) ); ?>
+							<?php if ( ! empty( $this->sop_result['ok'] ) && current_user_can( 'publish_posts' ) ) : ?>
+								<form method="post" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
+									<?php wp_nonce_field( 'reatrium_add_kb_nonce' ); ?>
+									<input type="hidden" name="kb_title" value="<?php echo esc_attr( $this->sop_title_in ); ?>">
+									<input type="hidden" name="kb_content" value="<?php echo esc_attr( $this->sop_result['draft'] ); ?>">
+									<select name="kb_department">
+										<?php foreach ( $departments as $dept ) : ?>
+											<option value="<?php echo esc_attr( $dept ); ?>"><?php echo esc_html( $dept ); ?></option>
+										<?php endforeach; ?>
+									</select>
+									<button type="submit" name="reatrium_add_kb" value="1" class="ra-btn-primary">
+										<?php esc_html_e( 'Publish to Handbook', 'reatrium' ); ?>
+									</button>
+								</form>
+							<?php endif; ?>
+						</div>
+					<?php endif; ?>
+				</div>
+			</details>
+		<?php endif; ?>
+
+		<?php if ( current_user_can( 'publish_posts' ) ) : ?>
+			<details class="ra-composer">
+				<summary>
+					<span><?php esc_html_e( 'Add handbook article / SOP', 'reatrium' ); ?></span>
+					<span class="ra-composer-plus">+</span>
+				</summary>
+				<form method="post" class="ra-composer-form">
+					<?php wp_nonce_field( 'reatrium_add_kb_nonce' ); ?>
+					<input type="text" name="kb_title" placeholder="<?php esc_attr_e( 'Article title...', 'reatrium' ); ?>" required>
+					<select name="kb_department">
+						<?php foreach ( $departments as $dept ) : ?>
+							<option value="<?php echo esc_attr( $dept ); ?>"><?php echo esc_html( $dept ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<textarea name="kb_content" rows="4" placeholder="<?php esc_attr_e( 'Article content...', 'reatrium' ); ?>" required></textarea>
+					<button type="submit" name="reatrium_add_kb" value="1" class="ra-btn-primary">
+						<?php esc_html_e( 'Publish article', 'reatrium' ); ?>
+					</button>
+				</form>
+			</details>
+		<?php endif; ?>
+		<?php
+	}
+
+	public function render_portal_view(): void {
+		$notice_key  = sanitize_key( wp_unslash( $_GET['reatrium_notice'] ?? '' ) );
+		$created_msg = $notice_key === 'kb_published' ? __( 'Handbook article published.', 'reatrium' ) : '';
 		$browse_dept = sanitize_text_field( wp_unslash( $_GET['dept'] ?? '' ) );
 		$browse_q    = sanitize_text_field( wp_unslash( $_GET['q'] ?? '' ) );
 
@@ -450,177 +609,62 @@ class ReAtrium_Module_KB extends ReAtrium_Abstract_Module {
 			$article_args['s'] = $browse_q;
 		}
 
-		$articles    = get_posts( $article_args );
-		$departments = (array) get_option( 'reatrium_departments', [ 'General' ] );
+		$articles = get_posts( $article_args );
 		?>
 		<?php if ( $created_msg !== '' ) : ?>
 			<div class="reatrium-alert is-ok"><?php echo esc_html( $created_msg ); ?></div>
 		<?php endif; ?>
 
-		<div class="reatrium-card">
-			<h2><?php esc_html_e( 'Ask the Company Handbook', 'reatrium' ); ?></h2>
-			<form method="post" class="reatrium-inline-form">
-				<?php wp_nonce_field( 'reatrium_ask_kb_nonce' ); ?>
-				<input type="text" name="kb_question" value="<?php echo esc_attr( $question ); ?>" placeholder="<?php esc_attr_e( 'e.g. What is our PTO policy or VPN setup?', 'reatrium' ); ?>" required>
-				<select name="kb_filter_dept" style="padding:8px 10px;border:1px solid var(--ra-border);border-radius:8px;font-size:14px;">
-					<option value=""><?php esc_html_e( 'All Departments', 'reatrium' ); ?></option>
-					<?php foreach ( $departments as $dept ) : ?>
-						<option value="<?php echo esc_attr( $dept ); ?>" <?php selected( $selected_dept, $dept ); ?>><?php echo esc_html( $dept ); ?></option>
-					<?php endforeach; ?>
-				</select>
-				<button type="submit" name="reatrium_ask_kb" value="1" class="reatrium-btn reatrium-btn-primary">
-					✨ <?php esc_html_e( 'Ask AI', 'reatrium' ); ?>
-				</button>
-			</form>
-
-			<?php if ( is_array( $qa_result ) ) : ?>
-				<div class="reatrium-ai-box" style="margin-top:14px;">
-					<?php echo wp_kses_post( wpautop( esc_html( $qa_result['answer'] ) ) ); ?>
-					<?php if ( ! empty( $qa_result['sources'] ) ) : ?>
-						<p class="reatrium-muted">
-							<strong><?php esc_html_e( 'Sources:', 'reatrium' ); ?></strong>
-							<?php
-							echo esc_html(
-								implode(
-									', ',
-									array_map( static fn( $s ) => '#' . $s['id'] . ' ' . $s['title'], $qa_result['sources'] )
-								)
-							);
-							?>
-						</p>
-					<?php endif; ?>
-				</div>
-			<?php endif; ?>
-		</div>
-
-		<?php if ( current_user_can( 'edit_posts' ) ) : ?>
-			<details class="reatrium-card" <?php echo is_array( $sop_result ) ? 'open' : ''; ?>>
-				<summary style="cursor:pointer;font-weight:600;">✨ <?php esc_html_e( 'Draft an SOP from Notes with AI', 'reatrium' ); ?></summary>
-				<form method="post" style="margin-top:14px;">
-					<?php wp_nonce_field( 'reatrium_draft_sop_nonce' ); ?>
-					<div class="reatrium-field">
-						<label><?php esc_html_e( 'SOP Title', 'reatrium' ); ?></label>
-						<input type="text" name="sop_title" required placeholder="<?php esc_attr_e( 'e.g. New Employee Laptop Onboarding', 'reatrium' ); ?>">
-					</div>
-					<div class="reatrium-field">
-						<label><?php esc_html_e( 'Rough Notes / Bullet Points', 'reatrium' ); ?></label>
-						<textarea name="sop_notes" rows="4" required placeholder="<?php esc_attr_e( 'Order laptop 2 weeks ahead, enroll in MDM, install VPN, hand off on Day 1...', 'reatrium' ); ?>"></textarea>
-					</div>
-					<button type="submit" name="reatrium_draft_sop" value="1" class="reatrium-btn reatrium-btn-primary">
-						✨ <?php esc_html_e( 'Generate SOP Draft', 'reatrium' ); ?>
-					</button>
-				</form>
-				<?php if ( is_array( $sop_result ) ) : ?>
-					<div class="reatrium-ai-box" style="margin-top:14px;">
-						<?php echo wp_kses_post( wpautop( esc_html( $sop_result['draft'] ) ) ); ?>
-						<?php if ( ! empty( $sop_result['ok'] ) && current_user_can( 'publish_posts' ) ) : ?>
-							<form method="post" style="margin-top:12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-								<?php wp_nonce_field( 'reatrium_add_kb_nonce' ); ?>
-								<input type="hidden" name="kb_title" value="<?php echo esc_attr( $sop_title_in ); ?>">
-								<input type="hidden" name="kb_content" value="<?php echo esc_attr( $sop_result['draft'] ); ?>">
-								<select name="kb_department" style="padding:6px 10px;border:1px solid var(--ra-border);border-radius:8px;font-size:13px;">
-									<?php foreach ( $departments as $dept ) : ?>
-										<option value="<?php echo esc_attr( $dept ); ?>"><?php echo esc_html( $dept ); ?></option>
-									<?php endforeach; ?>
-								</select>
-								<button type="submit" name="reatrium_add_kb" value="1" class="reatrium-btn reatrium-btn-primary">
-									<?php esc_html_e( 'Publish Draft to Handbook', 'reatrium' ); ?>
-								</button>
-							</form>
-						<?php endif; ?>
-					</div>
-				<?php endif; ?>
-			</details>
+		<?php if ( $browse_q !== '' ) : ?>
+			<div class="ra-stage-toolbar">
+				<span class="reatrium-muted">
+					<?php echo esc_html( sprintf( __( 'Filtered by: "%s"', 'reatrium' ), $browse_q ) ); ?>
+				</span>
+				<a class="ra-btn" href="<?php echo esc_url( ReAtrium_Portal::portal_url( 'handbook' ) ); ?>"><?php esc_html_e( 'Clear filter', 'reatrium' ); ?></a>
+			</div>
 		<?php endif; ?>
 
-		<?php if ( current_user_can( 'publish_posts' ) ) : ?>
-			<details class="reatrium-card">
-				<summary style="cursor:pointer;font-weight:600;"><?php esc_html_e( '+ Add Handbook Article / SOP', 'reatrium' ); ?></summary>
-				<form method="post" style="margin-top:14px;">
-					<?php wp_nonce_field( 'reatrium_add_kb_nonce' ); ?>
-					<div class="reatrium-field">
-						<label><?php esc_html_e( 'Title', 'reatrium' ); ?></label>
-						<input type="text" name="kb_title" required>
-					</div>
-					<div class="reatrium-field">
-						<label><?php esc_html_e( 'Department', 'reatrium' ); ?></label>
-						<select name="kb_department">
-							<?php foreach ( $departments as $dept ) : ?>
-								<option value="<?php echo esc_attr( $dept ); ?>"><?php echo esc_html( $dept ); ?></option>
-							<?php endforeach; ?>
-						</select>
-					</div>
-					<div class="reatrium-field">
-						<label><?php esc_html_e( 'Content', 'reatrium' ); ?></label>
-						<textarea name="kb_content" rows="5" required></textarea>
-					</div>
-					<button type="submit" name="reatrium_add_kb" value="1" class="reatrium-btn reatrium-btn-primary">
-						<?php esc_html_e( 'Publish Article', 'reatrium' ); ?>
-					</button>
-				</form>
-			</details>
-		<?php endif; ?>
-
-		<div class="reatrium-card">
-			<div class="reatrium-card-header">
-				<h2 style="margin:0;"><?php esc_html_e( 'All Handbook Articles & SOPs', 'reatrium' ); ?></h2>
-				<form method="get" action="<?php echo esc_url( ReAtrium_Portal::portal_url( 'handbook' ) ); ?>" style="display:flex;gap:6px;">
-					<?php if ( get_option( 'permalink_structure' ) === '' ) : ?>
-						<input type="hidden" name="reatrium_portal" value="1">
-						<input type="hidden" name="reatrium_view" value="handbook">
-					<?php endif; ?>
-					<?php if ( $browse_dept !== '' ) : ?>
-						<input type="hidden" name="dept" value="<?php echo esc_attr( $browse_dept ); ?>">
-					<?php endif; ?>
-					<input type="text" name="q" value="<?php echo esc_attr( $browse_q ); ?>" placeholder="<?php esc_attr_e( 'Filter articles…', 'reatrium' ); ?>" style="padding:6px 10px;border:1px solid var(--ra-border);border-radius:8px;font-size:13px;">
-					<button type="submit" class="reatrium-btn"><?php esc_html_e( 'Filter', 'reatrium' ); ?></button>
-				</form>
+		<?php if ( empty( $articles ) ) : ?>
+			<div class="ra-widget">
+				<p class="reatrium-muted" style="margin:0;"><?php esc_html_e( 'No handbook articles match this filter.', 'reatrium' ); ?></p>
 			</div>
-
-			<div class="reatrium-pills" style="margin-top:10px;">
-				<a href="<?php echo esc_url( ReAtrium_Portal::portal_url( 'handbook' ) ); ?>" class="reatrium-pill <?php echo $browse_dept === '' ? 'is-active' : ''; ?>">
-					<?php esc_html_e( 'All Departments', 'reatrium' ); ?>
-				</a>
-				<?php foreach ( $departments as $dept ) : ?>
-					<a href="<?php echo esc_url( add_query_arg( 'dept', $dept, ReAtrium_Portal::portal_url( 'handbook' ) ) ); ?>" class="reatrium-pill <?php echo $browse_dept === $dept ? 'is-active' : ''; ?>">
-						<?php echo esc_html( $dept ); ?>
-					</a>
-				<?php endforeach; ?>
-			</div>
-
-			<?php if ( empty( $articles ) ) : ?>
-				<p class="reatrium-muted"><?php esc_html_e( 'No handbook articles match this filter.', 'reatrium' ); ?></p>
-			<?php else : ?>
-				<?php foreach ( $articles as $doc ) : ?>
-					<?php $terms = wp_get_post_terms( $doc->ID, 'reatrium_department', [ 'fields' => 'names' ] ); ?>
-					<details class="reatrium-list-item">
+		<?php else : ?>
+			<?php foreach ( $articles as $doc ) : ?>
+				<?php
+				$terms     = wp_get_post_terms( $doc->ID, 'reatrium_department', [ 'fields' => 'names' ] );
+				$dept      = ! empty( $terms ) && is_array( $terms ) ? (string) $terms[0] : 'General';
+				$dot_color = ReAtrium_Portal::dept_color( $dept );
+				$author    = (string) get_the_author_meta( 'display_name', (int) $doc->post_author );
+				?>
+				<article class="ra-card" id="kb-<?php echo esc_attr( $doc->ID ); ?>">
+					<details style="padding:18px 20px;">
 						<summary style="cursor:pointer;list-style:none;">
-							<div class="reatrium-card-header" style="margin-bottom:4px;">
-								<strong><?php echo esc_html( $doc->post_title ); ?></strong>
-								<span class="reatrium-badge is-ok"><?php echo esc_html( ! empty( $terms ) && is_array( $terms ) ? $terms[0] : 'General' ); ?></span>
+							<div class="ra-post-meta-row">
+								<div class="ra-post-byline">
+									<span class="ra-post-cat">
+										<span class="ra-dot" style="background:<?php echo esc_attr( $dot_color ); ?>;"></span>
+										<?php echo esc_html( $dept ); ?>
+									</span>
+									<span>·</span>
+									<span><?php echo esc_html( sprintf( __( 'Doc #%d', 'reatrium' ), $doc->ID ) ); ?></span>
+								</div>
+								<span class="ra-post-right-meta"><?php echo esc_html( get_the_modified_date( 'M j, Y', $doc ) ); ?></span>
 							</div>
-							<p class="reatrium-muted" style="margin:0;"><?php echo esc_html( wp_trim_words( wp_strip_all_tags( $doc->post_content ), 30 ) ); ?> <span style="color:var(--ra-accent);font-weight:600;"><?php esc_html_e( 'Read full SOP →', 'reatrium' ); ?></span></p>
+							<h2 class="ra-post-title" style="margin-bottom:6px;"><?php echo esc_html( $doc->post_title ); ?></h2>
+							<div class="ra-post-body">
+								<p><?php echo esc_html( wp_trim_words( wp_strip_all_tags( $doc->post_content ), 34 ) ); ?> <strong style="color:var(--ra-accent-text);"><?php esc_html_e( 'Read full SOP →', 'reatrium' ); ?></strong></p>
+							</div>
 						</summary>
-						<div style="margin-top:12px;padding:14px 16px;background:var(--ra-bg);border-radius:8px;font-size:14px;">
+						<div class="ra-post-body" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--ra-border);">
 							<?php echo wp_kses_post( wpautop( $doc->post_content ) ); ?>
-							<div class="reatrium-muted" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--ra-border);">
-								<?php
-								echo esc_html(
-									sprintf(
-										/* translators: 1: post ID, 2: updated date, 3: author */
-										__( 'Doc #%1$d · Updated %2$s · %3$s', 'reatrium' ),
-										$doc->ID,
-										get_the_modified_date( '', $doc ),
-										get_the_author_meta( 'display_name', (int) $doc->post_author )
-									)
-								);
-								?>
+							<div class="reatrium-muted" style="margin-top:12px;">
+								<?php echo esc_html( sprintf( __( 'Updated %1$s · %2$s', 'reatrium' ), get_the_modified_date( '', $doc ), $author ) ); ?>
 							</div>
 						</div>
 					</details>
-				<?php endforeach; ?>
-			<?php endif; ?>
-		</div>
+				</article>
+			<?php endforeach; ?>
+		<?php endif; ?>
 		<?php
 	}
 }

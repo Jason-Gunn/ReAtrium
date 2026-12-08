@@ -165,11 +165,17 @@ class ReAtrium_Module_Announcements extends ReAtrium_Abstract_Module {
 		];
 	}
 
+	/** @var array|null Cached digest output for the current request. */
+	private ?array $digest_result = null;
+
 	public function register_portal_view( array $views ): array {
 		$views['home'] = [
-			'label'    => __( 'Home & Feed', 'reatrium' ),
-			'icon'     => '🏠',
-			'callback' => [ $this, 'render_portal_view' ],
+			'label'          => __( 'Home & Feed', 'reatrium' ),
+			'icon'           => '🏠',
+			'description'    => __( 'Company updates, pinned alerts & AI digest', 'reatrium' ),
+			'callback'       => [ $this, 'render_portal_view' ],
+			'left_callback'  => [ $this, 'render_left_rail' ],
+			'right_callback' => [ $this, 'render_right_rail' ],
 		];
 		return $views;
 	}
@@ -236,19 +242,164 @@ class ReAtrium_Module_Announcements extends ReAtrium_Abstract_Module {
 				exit;
 			}
 		}
+		// Handle "Catch Me Up" AI Digest request before rendering so right rail can show it cleanly.
+		if ( isset( $_POST['reatrium_catch_me_up'] ) && check_admin_referer( 'reatrium_digest_nonce' ) ) {
+			$this->digest_result = $this->execute_summarize_updates( [ 'days' => 14 ] );
+		}
+	}
+
+	/**
+	 * Left Rail: Department channel filters with live counts + mobile dropdown.
+	 */
+	public function render_left_rail(): void {
+		$filter_dept = sanitize_text_field( wp_unslash( $_GET['dept'] ?? '' ) );
+		$departments = array_values( array_unique( array_merge( [ 'All Company' ], (array) get_option( 'reatrium_departments', [ 'General', 'Operations', 'IT', 'HR', 'Sales' ] ) ) ) );
+
+		$all_ids = get_posts( [
+			'post_type'               => 'reatrium_announce',
+			'post_status'             => 'publish',
+			'posts_per_page'          => 200,
+			'fields'                  => 'ids',
+			'reatrium_internal_query' => true,
+		] );
+
+		$counts = [];
+		foreach ( $departments as $d ) {
+			$counts[ $d ] = 0;
+		}
+		foreach ( $all_ids as $pid ) {
+			$d            = (string) get_post_meta( (int) $pid, '_reatrium_announce_dept', true ) ?: 'All Company';
+			$counts[ $d ] = ( $counts[ $d ] ?? 0 ) + 1;
+		}
+
+		$items = [
+			[
+				'key'           => '',
+				'label'         => __( 'All Updates', 'reatrium' ),
+				'url'           => ReAtrium_Portal::portal_url( 'home' ),
+				'count'         => count( $all_ids ),
+				'divider_after' => true,
+			],
+		];
+
+		foreach ( $departments as $dept ) {
+			$items[] = [
+				'key'   => $dept,
+				'label' => $dept,
+				'url'   => add_query_arg( 'dept', $dept, ReAtrium_Portal::portal_url( 'home' ) ),
+				'count' => $counts[ $dept ] ?? 0,
+				'color' => ReAtrium_Portal::dept_color( $dept ),
+			];
+		}
+
+		ReAtrium_Portal::render_filter_rail(
+			$items,
+			$filter_dept,
+			__( 'Click to filter by Department', 'reatrium' )
+		);
+	}
+
+	/**
+	 * Right Rail: Catch Me Up AI Digest, At a Glance KPIs, and Quick Announcement Composer.
+	 */
+	public function render_right_rail(): void {
+		$departments = array_values( array_unique( array_merge( [ 'All Company' ], (array) get_option( 'reatrium_departments', [ 'General', 'Operations', 'IT', 'HR', 'Sales' ] ) ) ) );
+		$current_uid = get_current_user_id();
+
+		$recent_ids = get_posts( [
+			'post_type'               => 'reatrium_announce',
+			'post_status'             => 'publish',
+			'posts_per_page'          => 100,
+			'date_query'              => [ [ 'after' => '14 days ago' ] ],
+			'fields'                  => 'ids',
+			'reatrium_internal_query' => true,
+		] );
+
+		$pinned_ids = get_posts( [
+			'post_type'               => 'reatrium_announce',
+			'post_status'             => 'publish',
+			'posts_per_page'          => 50,
+			'meta_key'                => '_reatrium_pinned',
+			'meta_value'              => '1',
+			'fields'                  => 'ids',
+			'reatrium_internal_query' => true,
+		] );
+
+		$waiting = 0;
+		foreach ( $pinned_ids as $pid ) {
+			$acks = array_map( 'intval', (array) get_post_meta( (int) $pid, '_reatrium_ack_users', true ) );
+			if ( ! in_array( $current_uid, $acks, true ) ) {
+				$waiting++;
+			}
+		}
+		?>
+		<div class="ra-widget">
+			<h3><?php esc_html_e( 'Catch me up', 'reatrium' ); ?></h3>
+			<p class="ra-widget-desc"><?php esc_html_e( 'An AI summary of company updates from the last 14 days.', 'reatrium' ); ?></p>
+			<form method="post">
+				<?php wp_nonce_field( 'reatrium_digest_nonce' ); ?>
+				<button type="submit" name="reatrium_catch_me_up" value="1" class="ra-btn-primary">
+					✨ <?php esc_html_e( 'Generate digest', 'reatrium' ); ?>
+				</button>
+			</form>
+			<?php if ( is_array( $this->digest_result ) ) : ?>
+				<div class="reatrium-ai-box">
+					<?php echo wp_kses_post( wpautop( esc_html( $this->digest_result['summary'] ) ) ); ?>
+				</div>
+			<?php endif; ?>
+		</div>
+
+		<div class="ra-widget">
+			<h3><?php esc_html_e( 'At a glance', 'reatrium' ); ?></h3>
+			<div class="ra-metrics">
+				<div>
+					<div class="ra-metric-num is-accent"><?php echo esc_html( (string) $waiting ); ?></div>
+					<div class="ra-metric-label"><?php esc_html_e( 'Waiting on you', 'reatrium' ); ?></div>
+				</div>
+				<div>
+					<div class="ra-metric-num"><?php echo esc_html( (string) count( $pinned_ids ) ); ?></div>
+					<div class="ra-metric-label"><?php esc_html_e( 'Pinned', 'reatrium' ); ?></div>
+				</div>
+				<div>
+					<div class="ra-metric-num"><?php echo esc_html( (string) count( $recent_ids ) ); ?></div>
+					<div class="ra-metric-label"><?php esc_html_e( 'Updates in 14 days', 'reatrium' ); ?></div>
+				</div>
+			</div>
+		</div>
+
+		<?php if ( current_user_can( 'publish_posts' ) ) : ?>
+			<details class="ra-composer">
+				<summary>
+					<span><?php esc_html_e( 'Post a company announcement', 'reatrium' ); ?></span>
+					<span class="ra-composer-plus">+</span>
+				</summary>
+				<form method="post" class="ra-composer-form">
+					<?php wp_nonce_field( 'reatrium_announce_nonce' ); ?>
+					<input type="text" name="announce_title" placeholder="<?php esc_attr_e( 'Announcement title...', 'reatrium' ); ?>" required>
+					<div style="display:flex;gap:8px;align-items:center;">
+						<select name="announce_dept" style="flex:1;">
+							<?php foreach ( $departments as $dept ) : ?>
+								<option value="<?php echo esc_attr( $dept ); ?>"><?php echo esc_html( $dept ); ?></option>
+							<?php endforeach; ?>
+						</select>
+						<label style="display:flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap;">
+							<input type="checkbox" name="announce_pinned" value="1" style="width:auto;"> <?php esc_html_e( 'Pin', 'reatrium' ); ?>
+						</label>
+					</div>
+					<textarea name="announce_content" rows="3" placeholder="<?php esc_attr_e( 'Write your announcement...', 'reatrium' ); ?>" required></textarea>
+					<button type="submit" name="reatrium_post_announce" value="1" class="ra-btn-primary">
+						<?php esc_html_e( 'Publish', 'reatrium' ); ?>
+					</button>
+				</form>
+			</details>
+		<?php endif; ?>
+		<?php
 	}
 
 	public function render_portal_view(): void {
-		$digest_result = null;
 		$notice_key    = sanitize_key( wp_unslash( $_GET['reatrium_notice'] ?? '' ) );
 		$posted_notice = $notice_key === 'announce_published' ? __( 'Announcement published.', 'reatrium' ) : '';
 		$filter_dept   = sanitize_text_field( wp_unslash( $_GET['dept'] ?? '' ) );
-		$departments   = array_merge( [ 'All Company' ], (array) get_option( 'reatrium_departments', [ 'General', 'Operations', 'IT', 'HR', 'Sales' ] ) );
-
-		// Handle "Catch Me Up" AI Digest request.
-		if ( isset( $_POST['reatrium_catch_me_up'] ) && check_admin_referer( 'reatrium_digest_nonce' ) ) {
-			$digest_result = $this->execute_summarize_updates( [ 'days' => 14 ] );
-		}
 
 		$base_meta = [];
 		if ( $filter_dept !== '' ) {
@@ -298,127 +449,92 @@ class ReAtrium_Module_Announcements extends ReAtrium_Abstract_Module {
 			<div class="reatrium-alert is-ok"><?php echo esc_html( $posted_notice ); ?></div>
 		<?php endif; ?>
 
-		<div class="reatrium-card">
-			<div class="reatrium-card-header">
-				<div>
-					<h2><?php esc_html_e( 'Catch Me Up — AI Digest', 'reatrium' ); ?></h2>
-					<p class="reatrium-muted"><?php esc_html_e( 'Get a quick summary of company updates from the last 14 days.', 'reatrium' ); ?></p>
-				</div>
-				<form method="post">
-					<?php wp_nonce_field( 'reatrium_digest_nonce' ); ?>
-					<button type="submit" name="reatrium_catch_me_up" value="1" class="reatrium-btn reatrium-btn-primary">
-						✨ <?php esc_html_e( 'Generate Digest', 'reatrium' ); ?>
-					</button>
-				</form>
-			</div>
-
-			<?php if ( is_array( $digest_result ) ) : ?>
-				<div class="reatrium-ai-box">
-					<?php echo wp_kses_post( wpautop( esc_html( $digest_result['summary'] ) ) ); ?>
-				</div>
-			<?php endif; ?>
-		</div>
-
-		<?php if ( current_user_can( 'publish_posts' ) ) : ?>
-			<details class="reatrium-card">
-				<summary style="cursor:pointer;font-weight:600;"><?php esc_html_e( '+ Post Company Announcement', 'reatrium' ); ?></summary>
-				<form method="post" style="margin-top:14px;">
-					<?php wp_nonce_field( 'reatrium_announce_nonce' ); ?>
-					<div class="reatrium-field">
-						<label><?php esc_html_e( 'Title', 'reatrium' ); ?></label>
-						<input type="text" name="announce_title" required>
-					</div>
-					<div class="reatrium-field">
-						<label><?php esc_html_e( 'Audience / Department', 'reatrium' ); ?></label>
-						<select name="announce_dept">
-							<?php foreach ( array_unique( $departments ) as $dept ) : ?>
-								<option value="<?php echo esc_attr( $dept ); ?>"><?php echo esc_html( $dept ); ?></option>
-							<?php endforeach; ?>
-						</select>
-					</div>
-					<div class="reatrium-field">
-						<label><?php esc_html_e( 'Message', 'reatrium' ); ?></label>
-						<textarea name="announce_content" rows="3" required></textarea>
-					</div>
-					<label style="display:inline-flex;gap:6px;align-items:center;margin-bottom:12px;">
-						<input type="checkbox" name="announce_pinned" value="1"> <?php esc_html_e( 'Pin to top (enables read acknowledgement)', 'reatrium' ); ?>
-					</label><br>
-					<button type="submit" name="reatrium_post_announce" value="1" class="reatrium-btn reatrium-btn-primary">
-						<?php esc_html_e( 'Publish Announcement', 'reatrium' ); ?>
-					</button>
-				</form>
-			</details>
-		<?php endif; ?>
-
-		<div class="reatrium-pills">
-			<a href="<?php echo esc_url( ReAtrium_Portal::portal_url( 'home' ) ); ?>" class="reatrium-pill <?php echo $filter_dept === '' ? 'is-active' : ''; ?>">
-				<?php esc_html_e( 'All Updates', 'reatrium' ); ?>
-			</a>
-			<?php foreach ( array_unique( $departments ) as $dept ) : ?>
-				<a href="<?php echo esc_url( add_query_arg( 'dept', $dept, ReAtrium_Portal::portal_url( 'home' ) ) ); ?>" class="reatrium-pill <?php echo $filter_dept === $dept ? 'is-active' : ''; ?>">
-					<?php echo esc_html( $dept ); ?>
-				</a>
-			<?php endforeach; ?>
-		</div>
-
 		<?php if ( empty( $announcements ) ) : ?>
-			<div class="reatrium-card">
-				<p class="reatrium-muted"><?php esc_html_e( 'No announcements found for this filter.', 'reatrium' ); ?></p>
+			<div class="ra-widget">
+				<p class="reatrium-muted" style="margin:0;"><?php esc_html_e( 'No announcements found for this filter.', 'reatrium' ); ?></p>
 			</div>
 		<?php else : ?>
 			<?php foreach ( $announcements as $item ) : ?>
 				<?php
-				$is_pinned = get_post_meta( $item->ID, '_reatrium_pinned', true ) === '1';
-				$dept      = (string) get_post_meta( $item->ID, '_reatrium_announce_dept', true ) ?: 'All Company';
-				$acks      = array_values( array_filter( array_map( 'intval', (array) get_post_meta( $item->ID, '_reatrium_ack_users', true ) ) ) );
-				$user_ack  = in_array( $current_uid, $acks, true );
+				$is_pinned   = get_post_meta( $item->ID, '_reatrium_pinned', true ) === '1';
+				$dept        = (string) get_post_meta( $item->ID, '_reatrium_announce_dept', true ) ?: 'All Company';
+				$acks        = array_values( array_filter( array_map( 'intval', (array) get_post_meta( $item->ID, '_reatrium_ack_users', true ) ) ) );
+				$user_ack    = in_array( $current_uid, $acks, true );
+				$author_name = (string) get_the_author_meta( 'display_name', (int) $item->post_author );
+				$initials    = ReAtrium_Portal::user_initials( $author_name );
+				$dot_color   = ReAtrium_Portal::dept_color( $dept );
 				?>
-				<article class="reatrium-card">
-					<div class="reatrium-card-header">
-						<h3 style="margin:0;">
-							<?php if ( $is_pinned ) : ?>
-								<span class="reatrium-badge is-ok"><?php esc_html_e( 'Pinned', 'reatrium' ); ?></span>
-							<?php endif; ?>
-							<span class="reatrium-badge is-neutral"><?php echo esc_html( $dept ); ?></span>
-							<?php echo esc_html( $item->post_title ); ?>
-						</h3>
-						<span class="reatrium-muted"><?php echo esc_html( get_the_date( '', $item ) ); ?> · <?php echo esc_html( get_the_author_meta( 'display_name', (int) $item->post_author ) ); ?></span>
-					</div>
-					<div><?php echo wp_kses_post( wpautop( $item->post_content ) ); ?></div>
-					<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--ra-border);">
-						<div style="display:flex;align-items:center;gap:10px;">
-							<?php if ( $is_pinned ) : ?>
-								<?php if ( $user_ack ) : ?>
-									<span class="reatrium-badge is-ok">✓ <?php esc_html_e( 'Acknowledged', 'reatrium' ); ?></span>
-								<?php else : ?>
-									<form method="post" style="margin:0;">
-										<?php wp_nonce_field( 'reatrium_announce_action_nonce' ); ?>
-										<input type="hidden" name="announce_id" value="<?php echo esc_attr( $item->ID ); ?>">
-										<button type="submit" name="reatrium_ack_announce" value="1" class="reatrium-btn" style="padding:4px 10px;font-size:12px;">
-											✓ <?php esc_html_e( 'Acknowledge', 'reatrium' ); ?>
-										</button>
-									</form>
-								<?php endif; ?>
-								<span class="reatrium-muted">
-									<?php
-									/* translators: %d: number of acknowledgements */
-									echo esc_html( sprintf( _n( '%d team member acknowledged', '%d team members acknowledged', count( $acks ), 'reatrium' ), count( $acks ) ) );
-									?>
-								</span>
+				<article class="ra-card" id="post-<?php echo esc_attr( $item->ID ); ?>">
+					<?php if ( $is_pinned ) : ?>
+						<div class="ra-pinned-strip">
+							<span class="ra-pinned-tag">📌 <?php esc_html_e( 'Pinned', 'reatrium' ); ?></span>
+							<?php if ( ! $user_ack ) : ?>
+								<span class="ra-pinned-note"><?php esc_html_e( 'Needs your acknowledgement', 'reatrium' ); ?></span>
 							<?php endif; ?>
 						</div>
-						<?php if ( current_user_can( 'edit_others_posts' ) ) : ?>
-							<form method="post" style="display:flex;gap:6px;margin:0;">
-								<?php wp_nonce_field( 'reatrium_announce_action_nonce' ); ?>
-								<input type="hidden" name="announce_id" value="<?php echo esc_attr( $item->ID ); ?>">
-								<button type="submit" name="reatrium_manage_announce" value="toggle_pin" class="reatrium-btn" style="padding:4px 10px;font-size:12px;">
-									<?php echo $is_pinned ? esc_html__( 'Unpin', 'reatrium' ) : esc_html__( 'Pin', 'reatrium' ); ?>
-								</button>
-								<button type="submit" name="reatrium_manage_announce" value="delete" class="reatrium-btn" style="padding:4px 10px;font-size:12px;color:#991b1b;" onclick="return confirm('<?php echo esc_js( __( 'Move this announcement to Trash?', 'reatrium' ) ); ?>');">
-									<?php esc_html_e( 'Delete', 'reatrium' ); ?>
-								</button>
-							</form>
-						<?php endif; ?>
+					<?php endif; ?>
+
+					<div class="ra-post-inner">
+						<div class="ra-post-avatar" aria-hidden="true"><?php echo esc_html( $initials ); ?></div>
+						<div class="ra-post-content">
+							<div class="ra-post-meta-row">
+								<div class="ra-post-byline">
+									<strong><?php echo esc_html( $author_name ); ?></strong>
+									<span><?php esc_html_e( 'in', 'reatrium' ); ?></span>
+									<span class="ra-post-cat">
+										<span class="ra-dot" style="background:<?php echo esc_attr( $dot_color ); ?>;"></span>
+										<?php echo esc_html( $dept ); ?>
+									</span>
+								</div>
+								<div class="ra-post-right-meta">
+									<span><?php echo esc_html( get_the_date( 'M j', $item ) ); ?></span>
+									<?php if ( current_user_can( 'edit_others_posts' ) ) : ?>
+										<div class="ra-popover-anchor">
+											<button class="ra-more-btn" type="button" data-ra-popover-target="post-menu-<?php echo esc_attr( $item->ID ); ?>" aria-label="<?php esc_attr_e( 'Post actions', 'reatrium' ); ?>">•••</button>
+											<div class="ra-popover" id="post-menu-<?php echo esc_attr( $item->ID ); ?>" style="min-width:155px;">
+												<form method="post" style="margin:0;">
+													<?php wp_nonce_field( 'reatrium_announce_action_nonce' ); ?>
+													<input type="hidden" name="announce_id" value="<?php echo esc_attr( $item->ID ); ?>">
+													<button type="submit" name="reatrium_manage_announce" value="toggle_pin" class="ra-menu-item">
+														<?php echo $is_pinned ? esc_html__( 'Unpin post', 'reatrium' ) : esc_html__( 'Pin to top', 'reatrium' ); ?>
+													</button>
+													<button type="submit" name="reatrium_manage_announce" value="delete" class="ra-menu-item is-danger" onclick="return confirm('<?php echo esc_js( __( 'Move this announcement to Trash?', 'reatrium' ) ); ?>');">
+														<?php esc_html_e( 'Delete post', 'reatrium' ); ?>
+													</button>
+												</form>
+											</div>
+										</div>
+									<?php endif; ?>
+								</div>
+							</div>
+
+							<h2 class="ra-post-title"><?php echo esc_html( $item->post_title ); ?></h2>
+							<div class="ra-post-body">
+								<?php echo wp_kses_post( wpautop( $item->post_content ) ); ?>
+							</div>
+
+							<?php if ( $is_pinned ) : ?>
+								<div class="ra-post-actions">
+									<?php if ( $user_ack ) : ?>
+										<span class="ra-ack-btn is-acked">✓ <?php esc_html_e( 'Acknowledged', 'reatrium' ); ?></span>
+									<?php else : ?>
+										<form method="post" style="margin:0;">
+											<?php wp_nonce_field( 'reatrium_announce_action_nonce' ); ?>
+											<input type="hidden" name="announce_id" value="<?php echo esc_attr( $item->ID ); ?>">
+											<button type="submit" name="reatrium_ack_announce" value="1" class="ra-ack-btn">
+												✓ <?php esc_html_e( 'Acknowledge', 'reatrium' ); ?>
+											</button>
+										</form>
+									<?php endif; ?>
+									<span class="ra-ack-count">
+										<?php
+										/* translators: %d: number of acknowledgements */
+										echo esc_html( sprintf( _n( '%d person has acknowledged', '%d people have acknowledged', count( $acks ), 'reatrium' ), count( $acks ) ) );
+										?>
+									</span>
+								</div>
+							<?php endif; ?>
+						</div>
 					</div>
 				</article>
 			<?php endforeach; ?>

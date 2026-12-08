@@ -1,6 +1,7 @@
 # ReAtrium — AI-Forward SMB Intranet for WordPress 7+
 
 _resources/
+temp/
 wp-config.php
 wp-config-local.php
 .env

@@ -167,11 +167,17 @@ class ReAtrium_Module_Directory extends ReAtrium_Abstract_Module {
 		];
 	}
 
+	private ?array $expert_result = null;
+	private string $expert_query  = '';
+
 	public function register_portal_view( array $views ): array {
 		$views['directory'] = [
-			'label'    => __( 'People Directory', 'reatrium' ),
-			'icon'     => '👥',
-			'callback' => [ $this, 'render_portal_view' ],
+			'label'          => __( 'People Directory', 'reatrium' ),
+			'icon'           => '👥',
+			'description'    => __( 'Browse teammates, skills & AI Expert Finder', 'reatrium' ),
+			'callback'       => [ $this, 'render_portal_view' ],
+			'left_callback'  => [ $this, 'render_left_rail' ],
+			'right_callback' => [ $this, 'render_right_rail' ],
 		];
 		return $views;
 	}
@@ -195,21 +201,117 @@ class ReAtrium_Module_Directory extends ReAtrium_Abstract_Module {
 				exit;
 			}
 		}
+		if ( isset( $_POST['reatrium_find_expert'] ) && check_admin_referer( 'reatrium_directory_nonce' ) ) {
+			$this->expert_query  = sanitize_text_field( wp_unslash( $_POST['expert_query'] ?? '' ) );
+			$this->expert_result = $this->execute_find_expert( [ 'query' => $this->expert_query ] );
+		}
+	}
+
+	/**
+	 * Left Rail: Department filter list with headcounts + mobile dropdown.
+	 */
+	public function render_left_rail(): void {
+		$filter_dept = sanitize_text_field( wp_unslash( $_GET['dept'] ?? '' ) );
+		$departments = (array) get_option( 'reatrium_departments', [ 'General', 'Operations', 'IT', 'HR', 'Sales' ] );
+		$all_users   = get_users( [
+			'role__in' => ReAtrium_Isolation::allowed_roles(),
+			'number'   => 100,
+			'orderby'  => 'display_name',
+		] );
+
+		$counts = [];
+		foreach ( $departments as $d ) {
+			$counts[ $d ] = 0;
+		}
+		foreach ( $all_users as $u ) {
+			$d            = (string) get_user_meta( $u->ID, 'reatrium_department', true ) ?: 'General';
+			$counts[ $d ] = ( $counts[ $d ] ?? 0 ) + 1;
+		}
+
+		$items = [
+			[
+				'key'           => '',
+				'label'         => __( 'All People', 'reatrium' ),
+				'url'           => ReAtrium_Portal::portal_url( 'directory' ),
+				'count'         => count( $all_users ),
+				'divider_after' => true,
+			],
+		];
+
+		foreach ( $departments as $dept ) {
+			$items[] = [
+				'key'   => $dept,
+				'label' => $dept,
+				'url'   => add_query_arg( 'dept', $dept, ReAtrium_Portal::portal_url( 'directory' ) ),
+				'count' => $counts[ $dept ] ?? 0,
+				'color' => ReAtrium_Portal::dept_color( $dept ),
+			];
+		}
+
+		ReAtrium_Portal::render_filter_rail(
+			$items,
+			$filter_dept,
+			__( 'Click to filter by Department', 'reatrium' )
+		);
+	}
+
+	/**
+	 * Right Rail: AI Expert Finder + Edit My Directory Profile composer.
+	 */
+	public function render_right_rail(): void {
+		$departments = (array) get_option( 'reatrium_departments', [ 'General', 'Operations', 'IT', 'HR', 'Sales' ] );
+		$me_id       = get_current_user_id();
+		$my_title    = (string) get_user_meta( $me_id, 'reatrium_job_title', true );
+		$my_dept     = (string) get_user_meta( $me_id, 'reatrium_department', true );
+		$my_location = (string) get_user_meta( $me_id, 'reatrium_location', true );
+		$my_skills   = (string) get_user_meta( $me_id, 'reatrium_skills', true );
+		?>
+		<div class="ra-widget">
+			<h3><?php esc_html_e( 'Find the right person', 'reatrium' ); ?></h3>
+			<p class="ra-widget-desc"><?php esc_html_e( 'Ask AI who owns a tool, process, or topic across the team.', 'reatrium' ); ?></p>
+			<form method="post" style="display:flex;flex-direction:column;gap:8px;">
+				<?php wp_nonce_field( 'reatrium_directory_nonce' ); ?>
+				<input type="text" name="expert_query" class="ra-input" value="<?php echo esc_attr( $this->expert_query ); ?>" placeholder="<?php esc_attr_e( 'e.g. AWS billing or onboarding?', 'reatrium' ); ?>" required>
+				<button type="submit" name="reatrium_find_expert" value="1" class="ra-btn-primary">
+					✨ <?php esc_html_e( 'Ask AI', 'reatrium' ); ?>
+				</button>
+			</form>
+			<?php if ( is_array( $this->expert_result ) ) : ?>
+				<div class="reatrium-ai-box">
+					<?php echo wp_kses_post( wpautop( esc_html( $this->expert_result['recommendation'] ) ) ); ?>
+				</div>
+			<?php endif; ?>
+		</div>
+
+		<details class="ra-composer">
+			<summary>
+				<span><?php esc_html_e( 'Edit my directory profile', 'reatrium' ); ?></span>
+				<span class="ra-composer-plus">+</span>
+			</summary>
+			<form method="post" class="ra-composer-form">
+				<?php wp_nonce_field( 'reatrium_my_profile_nonce' ); ?>
+				<input type="text" name="my_job_title" value="<?php echo esc_attr( $my_title ); ?>" placeholder="<?php esc_attr_e( 'Job title (e.g. Operations Manager)', 'reatrium' ); ?>">
+				<select name="my_department">
+					<option value=""><?php esc_html_e( '— Department —', 'reatrium' ); ?></option>
+					<?php foreach ( $departments as $d ) : ?>
+						<option value="<?php echo esc_attr( $d ); ?>" <?php selected( $my_dept, $d ); ?>><?php echo esc_html( $d ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<input type="text" name="my_location" value="<?php echo esc_attr( $my_location ); ?>" placeholder="<?php esc_attr_e( 'Location / Time Zone', 'reatrium' ); ?>">
+				<input type="text" name="my_skills" value="<?php echo esc_attr( $my_skills ); ?>" placeholder="<?php esc_attr_e( 'Skills (e.g. AWS, Payroll, WP)', 'reatrium' ); ?>">
+				<button type="submit" name="reatrium_update_my_profile" value="1" class="ra-btn-primary">
+					<?php esc_html_e( 'Save profile', 'reatrium' ); ?>
+				</button>
+			</form>
+		</details>
+		<?php
 	}
 
 	public function render_portal_view(): void {
-		$expert_result = null;
-		$query_text    = '';
-		$notice_key    = sanitize_key( wp_unslash( $_GET['reatrium_notice'] ?? '' ) );
-		$notice        = $notice_key === 'profile_saved' ? __( 'Your directory profile has been updated.', 'reatrium' ) : '';
-		$filter_dept   = sanitize_text_field( wp_unslash( $_GET['dept'] ?? '' ) );
-		$filter_q      = sanitize_text_field( wp_unslash( $_GET['q'] ?? '' ) );
-		$departments   = (array) get_option( 'reatrium_departments', [ 'General', 'Operations', 'IT', 'HR', 'Sales' ] );
-
-		if ( isset( $_POST['reatrium_find_expert'] ) && check_admin_referer( 'reatrium_directory_nonce' ) ) {
-			$query_text    = sanitize_text_field( wp_unslash( $_POST['expert_query'] ?? '' ) );
-			$expert_result = $this->execute_find_expert( [ 'query' => $query_text ] );
-		}
+		$notice_key  = sanitize_key( wp_unslash( $_GET['reatrium_notice'] ?? '' ) );
+		$notice      = $notice_key === 'profile_saved' ? __( 'Your directory profile has been updated.', 'reatrium' ) : '';
+		$filter_dept = sanitize_text_field( wp_unslash( $_GET['dept'] ?? '' ) );
+		$filter_q    = sanitize_text_field( wp_unslash( $_GET['q'] ?? '' ) );
 
 		$all_users = get_users( [
 			'role__in' => ReAtrium_Isolation::allowed_roles(),
@@ -239,120 +341,59 @@ class ReAtrium_Module_Directory extends ReAtrium_Abstract_Module {
 				}
 			)
 		);
-
-		$me_id       = get_current_user_id();
-		$my_title    = (string) get_user_meta( $me_id, 'reatrium_job_title', true );
-		$my_dept     = (string) get_user_meta( $me_id, 'reatrium_department', true );
-		$my_location = (string) get_user_meta( $me_id, 'reatrium_location', true );
-		$my_skills   = (string) get_user_meta( $me_id, 'reatrium_skills', true );
 		?>
 		<?php if ( $notice !== '' ) : ?>
 			<div class="reatrium-alert is-ok"><?php echo esc_html( $notice ); ?></div>
 		<?php endif; ?>
 
-		<div class="reatrium-card">
-			<h2><?php esc_html_e( 'Find the Right Person', 'reatrium' ); ?></h2>
-			<form method="post" class="reatrium-inline-form">
-				<?php wp_nonce_field( 'reatrium_directory_nonce' ); ?>
-				<input type="text" name="expert_query" value="<?php echo esc_attr( $query_text ); ?>" placeholder="<?php esc_attr_e( 'e.g. Who handles AWS billing or vendor onboarding?', 'reatrium' ); ?>" required>
-				<button type="submit" name="reatrium_find_expert" value="1" class="reatrium-btn reatrium-btn-primary">
-					✨ <?php esc_html_e( 'Ask AI', 'reatrium' ); ?>
-				</button>
-			</form>
-			<?php if ( is_array( $expert_result ) ) : ?>
-				<div class="reatrium-ai-box" style="margin-top:14px;">
-					<?php echo wp_kses_post( wpautop( esc_html( $expert_result['recommendation'] ) ) ); ?>
-				</div>
-			<?php endif; ?>
-		</div>
-
-		<details class="reatrium-card">
-			<summary style="cursor:pointer;font-weight:600;">✏️ <?php esc_html_e( 'Edit My Directory Profile', 'reatrium' ); ?></summary>
-			<form method="post" style="margin-top:14px;">
-				<?php wp_nonce_field( 'reatrium_my_profile_nonce' ); ?>
-				<div class="reatrium-field">
-					<label><?php esc_html_e( 'Job Title', 'reatrium' ); ?></label>
-					<input type="text" name="my_job_title" value="<?php echo esc_attr( $my_title ); ?>" placeholder="<?php esc_attr_e( 'e.g. Operations Manager', 'reatrium' ); ?>">
-				</div>
-				<div class="reatrium-field">
-					<label><?php esc_html_e( 'Department', 'reatrium' ); ?></label>
-					<select name="my_department">
-						<option value=""><?php esc_html_e( '— Select —', 'reatrium' ); ?></option>
-						<?php foreach ( $departments as $d ) : ?>
-							<option value="<?php echo esc_attr( $d ); ?>" <?php selected( $my_dept, $d ); ?>><?php echo esc_html( $d ); ?></option>
-						<?php endforeach; ?>
-					</select>
-				</div>
-				<div class="reatrium-field">
-					<label><?php esc_html_e( 'Location / Time Zone', 'reatrium' ); ?></label>
-					<input type="text" name="my_location" value="<?php echo esc_attr( $my_location ); ?>" placeholder="<?php esc_attr_e( 'e.g. Austin, TX (CT) or Remote', 'reatrium' ); ?>">
-				</div>
-				<div class="reatrium-field">
-					<label><?php esc_html_e( 'Skills & Responsibilities', 'reatrium' ); ?></label>
-					<input type="text" name="my_skills" value="<?php echo esc_attr( $my_skills ); ?>" placeholder="<?php esc_attr_e( 'e.g. AWS, Payroll, Onboarding, WordPress', 'reatrium' ); ?>">
-				</div>
-				<button type="submit" name="reatrium_update_my_profile" value="1" class="reatrium-btn reatrium-btn-primary">
-					<?php esc_html_e( 'Save Profile', 'reatrium' ); ?>
-				</button>
-			</form>
-		</details>
-
-		<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-			<div class="reatrium-pills" style="margin-bottom:0;">
-				<a href="<?php echo esc_url( ReAtrium_Portal::portal_url( 'directory' ) ); ?>" class="reatrium-pill <?php echo $filter_dept === '' ? 'is-active' : ''; ?>">
-					<?php echo esc_html( sprintf( __( 'All (%d)', 'reatrium' ), count( $all_users ) ) ); ?>
-				</a>
-				<?php foreach ( $departments as $dept ) : ?>
-					<a href="<?php echo esc_url( add_query_arg( 'dept', $dept, ReAtrium_Portal::portal_url( 'directory' ) ) ); ?>" class="reatrium-pill <?php echo $filter_dept === $dept ? 'is-active' : ''; ?>">
-						<?php echo esc_html( $dept ); ?>
-					</a>
-				<?php endforeach; ?>
+		<?php if ( $filter_q !== '' ) : ?>
+			<div class="ra-stage-toolbar">
+				<span class="reatrium-muted">
+					<?php echo esc_html( sprintf( __( 'Filtered by: "%s"', 'reatrium' ), $filter_q ) ); ?>
+				</span>
+				<a class="ra-btn" href="<?php echo esc_url( ReAtrium_Portal::portal_url( 'directory' ) ); ?>"><?php esc_html_e( 'Clear filter', 'reatrium' ); ?></a>
 			</div>
-			<form method="get" action="<?php echo esc_url( ReAtrium_Portal::portal_url( 'directory' ) ); ?>" style="display:flex;gap:6px;">
-				<?php if ( get_option( 'permalink_structure' ) === '' ) : ?>
-					<input type="hidden" name="reatrium_portal" value="1">
-					<input type="hidden" name="reatrium_view" value="directory">
-				<?php endif; ?>
-				<?php if ( $filter_dept !== '' ) : ?>
-					<input type="hidden" name="dept" value="<?php echo esc_attr( $filter_dept ); ?>">
-				<?php endif; ?>
-				<input type="text" name="q" value="<?php echo esc_attr( $filter_q ); ?>" placeholder="<?php esc_attr_e( 'Search name or skill…', 'reatrium' ); ?>" style="padding:6px 10px;border:1px solid var(--ra-border);border-radius:8px;font-size:13px;">
-				<button type="submit" class="reatrium-btn"><?php esc_html_e( 'Filter', 'reatrium' ); ?></button>
-			</form>
-		</div>
+		<?php endif; ?>
 
 		<?php if ( empty( $users ) ) : ?>
-			<div class="reatrium-card">
-				<p class="reatrium-muted"><?php esc_html_e( 'No team members match this filter.', 'reatrium' ); ?></p>
+			<div class="ra-widget">
+				<p class="reatrium-muted" style="margin:0;"><?php esc_html_e( 'No team members match this filter.', 'reatrium' ); ?></p>
 			</div>
 		<?php else : ?>
 			<div class="reatrium-grid">
 				<?php foreach ( $users as $u ) : ?>
 					<?php
-					$dept   = (string) get_user_meta( $u->ID, 'reatrium_department', true ) ?: 'General';
-					$title  = (string) get_user_meta( $u->ID, 'reatrium_job_title', true ) ?: 'Team Member';
-					$skills = (string) get_user_meta( $u->ID, 'reatrium_skills', true );
-					$loc    = (string) get_user_meta( $u->ID, 'reatrium_location', true );
+					$dept      = (string) get_user_meta( $u->ID, 'reatrium_department', true ) ?: 'General';
+					$title     = (string) get_user_meta( $u->ID, 'reatrium_job_title', true ) ?: 'Team Member';
+					$skills    = (string) get_user_meta( $u->ID, 'reatrium_skills', true );
+					$loc       = (string) get_user_meta( $u->ID, 'reatrium_location', true );
+					$dot_color = ReAtrium_Portal::dept_color( $dept );
+					$initials  = ReAtrium_Portal::user_initials( $u->display_name );
 					?>
-					<div class="reatrium-card" style="margin-bottom:0;">
-						<div class="reatrium-person-head">
-							<?php echo get_avatar( $u->ID, 42 ); ?>
-							<div>
-								<strong><?php echo esc_html( $u->display_name ); ?></strong>
-								<div class="reatrium-muted"><?php echo esc_html( $title ); ?></div>
+					<article class="ra-card">
+						<div class="ra-post-inner">
+							<div class="ra-post-avatar" aria-hidden="true"><?php echo esc_html( $initials ); ?></div>
+							<div class="ra-post-content">
+								<div class="ra-post-meta-row" style="margin-bottom:2px;">
+									<strong style="font-size:14.5px;"><?php echo esc_html( $u->display_name ); ?></strong>
+								</div>
+								<div class="reatrium-muted" style="margin-bottom:8px;"><?php echo esc_html( $title ); ?></div>
+								<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:12px;">
+									<span class="ra-post-cat">
+										<span class="ra-dot" style="background:<?php echo esc_attr( $dot_color ); ?>;"></span>
+										<?php echo esc_html( $dept ); ?>
+									</span>
+									<?php if ( $loc !== '' ) : ?>
+										<span class="reatrium-muted">· 📍 <?php echo esc_html( $loc ); ?></span>
+									<?php endif; ?>
+								</div>
+								<?php if ( $skills !== '' ) : ?>
+									<div class="ra-post-body" style="margin-bottom:8px;"><p><?php echo esc_html( $skills ); ?></p></div>
+								<?php endif; ?>
+								<a href="mailto:<?php echo esc_attr( $u->user_email ); ?>" style="font-size:12.5px;color:var(--ra-accent-text);"><?php echo esc_html( $u->user_email ); ?></a>
 							</div>
 						</div>
-						<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-							<span class="reatrium-badge is-ok"><?php echo esc_html( $dept ); ?></span>
-							<?php if ( $loc !== '' ) : ?>
-								<span class="reatrium-badge is-neutral">📍 <?php echo esc_html( $loc ); ?></span>
-							<?php endif; ?>
-						</div>
-						<?php if ( $skills !== '' ) : ?>
-							<p style="font-size:13px;margin:8px 0;color:var(--ra-text);"><?php echo esc_html( $skills ); ?></p>
-						<?php endif; ?>
-						<a href="mailto:<?php echo esc_attr( $u->user_email ); ?>" style="font-size:13px;color:var(--ra-accent);text-decoration:none;"><?php echo esc_html( $u->user_email ); ?></a>
-					</div>
+					</article>
 				<?php endforeach; ?>
 			</div>
 		<?php endif; ?>
