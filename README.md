@@ -1,32 +1,89 @@
+<p align="center">
+  <img src="assets/img/reatrium-github-header-hdmi.png" alt="ReAtrium for WordPress — The AI-native home for your team and your custom internal tools." width="100%">
+</p>
+
 # ReAtrium
 
-An out-of-the-box, modular, AI-forward SMB intranet and company hub built on **WordPress 7+** native AI systems, with seamless optional governance via **AIGIS** (`Jason-Gunn/aigis`) — bringing an owned, self-hosted "SMB Agent 365" experience to WordPress.
+**More than an intranet — a base of operations for your team and the custom tools you build for them.**
 
-## Features (v1.0.0-alpha)
+ReAtrium is an open-source, AI-native internal workspace and application platform built on **WordPress 7+**. Out of the box, it gives your team a clean, private company hub — announcements, searchable handbook & SOPs, people directory, internal helpdesk, and a unified AI workspace assistant. Under the hood, it provides the shared infrastructure, security isolation, UI shell, theming, and AI plumbing so your team can build and host **bespoke internal apps** without paying per-seat SaaS taxes or rebuilding the basics from scratch.
 
-- **Shared 3-Column Base UI (`/intranet/`):** Consistent, responsive employee workspace (with automatic Plain-permalink fallback `?reatrium_portal=1`) featuring a collapsible WordPress-style primary sidebar with hover tooltips, left filter/sub-nav rail (automatic mobile dropdown), stretching center content stage, right page-tools rail, centered whole-intranet search (`Ctrl K`), and an extensible top-right alerts/theme/user tray.
-- **Public vs. Intranet Isolation Wall:** Keeps your public company website and blog open while isolating internal CPTs, taxonomies, REST routes, search, feeds, and sitemaps behind configurable WordPress role access.
-- **Built-In Portal Theming & Presets:** Ships with 6 curated dark/light/high-contrast CSS-token presets (*Midnight*, *Daylight*, *Nordic Slate*, *Evergreen*, *Warm Paper*, *High Contrast*), per-user theme preference sync, custom brand accent overrides, and shared token hooks for AIGIS and add-on modules.
-- **Extensible Module SDK & Registry:** Built-in and community-contributed modules implement `ReAtrium_Abstract_Module` and register on `reatrium_register_modules`, automatically inheriting isolation, 3-column portal navigation, global search, topbar alerts, Settings toggles, WP Abilities discovery, and AIGIS agent sync.
-- **WordPress 7+ Native AI & Abilities API:** Built on `wp_ai_client_prompt()` (`Settings → Connectors`) and structured WP Abilities (`reatrium/summarize-updates`, `reatrium/ask-handbook`, `reatrium/draft-sop`, `reatrium/find-expert`, `reatrium/triage-request`, `reatrium/draft-public-post`).
-- **Built-in Core Modules:**
-  - **Ask ReAtrium (AI Workspace Assistant):** Unified intranet assistant orchestrating all enabled intranet WP 7+ Abilities.
-  - **Announcements & AI "Catch Me Up" Digest:** Pinned company updates with read acknowledgements + executive summary digest.
-  - **Knowledge Base & SOPs:** Self-contained MySQL hybrid vector/lexical store (`ReAtrium_Vector_Store_Interface`), department-filtered Q&A with citations, and AI SOP drafting.
-  - **People & Org Directory:** Role-scoped team roster with self-service profile editing and AI Expert Finder.
-  - **Internal Requests & Helpdesk Triage:** Private IT/HR/Ops request queue with automated AI triage.
-  - **Public Website & Blog AI Drafter:** Public-zone drafting tool strictly isolated from private intranet data and abilities.
-  - **Portal Theming & Presets:** Curated appearance presets, live topbar switcher, and custom CSS controls.
-- **Optional AIGIS v2 Governance:** Works standalone out of the box, or pairs automatically with AIGIS v2 for centralized agent registry, kill-switches, PII guardrails, zone/sensitivity DLP, monthly budgets, and immutable audit trails.
+---
 
-## Documentation & Extensibility
+## Why ReAtrium?
 
-- **User & Admin Guide:** See [docs/USER-GUIDE.md](docs/USER-GUIDE.md)
-- **Theme & Appearance Development:** See [docs/THEME-DEVELOPMENT.md](docs/THEME-DEVELOPMENT.md)
-- **Building Community Modules (SDK):** See [docs/MODULE-SDK.md](docs/MODULE-SDK.md)
-- **AIGIS v2 Integration Contract:** See [docs/AIGIS-INTEGRATION.md](docs/AIGIS-INTEGRATION.md)
-- **Starter Add-on Plugin:** See [examples/reatrium-module-starter/](examples/reatrium-module-starter/) (working 3-column Employee Onboarding Checklists module)
-- **LLM / Coding Agent Skill:** Point your AI coding assistant to [skills/reatrium-developer/SKILL.md](skills/reatrium-developer/SKILL.md) to build new ReAtrium themes and modules
+We are entering a world where small and mid-sized businesses no longer need to bend their workflows around bloated, one-size-fits-all SaaS suites. With modern AI coding tools, internal teams can build focused apps tailored to *their exact business* in days instead of quarters.
+
+The hard part isn't building the app — it's everything around it: authentication, role-based isolation, navigation, global search, dark/light theming, mobile responsiveness, AI connectors, and data governance.
+
+**ReAtrium handles the foundation so you can focus on the tools that move your business forward.**
+
+- **Easy Out of the Box:** Drop it into WordPress 7+, run the Setup Wizard, and launch a distraction-free employee portal at `/intranet/` in minutes — completely isolated from your public website.
+- **Adaptable to Your Team:** Toggle built-in modules on or off, choose from 6 curated dark/light/high-contrast themes (or create your own), and tailor departments and role access to match how your company operates.
+- **Built for Developers & AI-Assisted Builders:** Every custom tool is a clean WordPress module extending `ReAtrium_Abstract_Module`. Point your favorite LLM coding assistant at our built-in [Developer Skill](skills/reatrium-developer/SKILL.md) to scaffold new modules and themes that plug right into the UI, global search, and AI assistant.
+
+---
+
+## Ready to Use on Day One
+
+ReAtrium ships with a complete set of core modules — all sharing a consistent, responsive **3-column Base UI** (collapsible sidebar, left filters/sub-nav with automatic mobile dropdown, stretching center stage, right page-tools rail, centered `Ctrl K` global search, and a top-right alerts, theme, and user tray):
+
+| Module | What It Gives Your Team |
+| :--- | :--- |
+| ✨ **Ask ReAtrium** | Unified AI workspace assistant that orchestrates all enabled WordPress 7+ intranet abilities across your company data. |
+| 🏠 **Home & Feed** | Company and department announcements with pinned read-acknowledgements and a one-click **Catch Me Up** 14-day AI digest. |
+| 📚 **Handbook & AI** | Searchable SOPs and company policies with hybrid vector/lexical RAG Q&A, source citations, and AI-assisted SOP drafting. |
+| 👥 **People Directory** | Role-scoped team roster with self-service profile updates and an **AI Expert Finder** (*"Who handles AWS billing?"*). |
+| 📥 **Requests & Helpdesk** | Private IT, HR, and Operations intake queue with automated AI triage, priority tagging, and inline staff resolution. |
+| 🎨 **Portal Theming & Presets** | 6 curated presets (*Midnight*, *Daylight*, *Nordic Slate*, *Evergreen*, *Warm Paper*, *High Contrast*), per-user theme sync, custom brand accents, and custom CSS. |
+| ✍️ **Public AI Drafter** | Optional public-zone content drafter strictly isolated from private intranet data and abilities. |
+
+---
+
+## Built as a Home for Your Custom Apps
+
+When your team needs a custom tool — an onboarding tracker, equipment checkout, client intake calculator, shift scheduler, or vendor portal — you don't have to spin up a separate app stack. Build it as a **ReAtrium Module** and inherit the entire platform automatically:
+
+- **Automatic Isolation Wall:** Declare your private CPTs and taxonomies once; ReAtrium hides them from public search, RSS feeds, XML sitemaps, and unauthenticated REST routes.
+- **Consistent 3-Column UI & Mobile Support:** Register `left_callback`, `callback`, and `right_callback`, use `ReAtrium_Portal::render_filter_rail()` for automatic desktop lists + mobile dropdowns, and inherit every theme preset via `--ra-*` CSS variables.
+- **Whole-Intranet Search & Alerts:** Hook `reatrium_portal_search_results` and `reatrium_portal_alerts` so your custom app shows up in the global `Ctrl K` search bar and top-right notification bell.
+- **Native WordPress 7+ AI & Abilities:** Register WordPress Abilities (`wp_register_ability()`) and call `ReAtrium_AI_Gateway::generate()` — your new tool is automatically discoverable by **Ask ReAtrium**.
+- **AI-Ready Developer Skill:** Hand [`skills/reatrium-developer/SKILL.md`](skills/reatrium-developer/SKILL.md) to Claude, Cursor, Gemini, or Codex so your AI coding partner already knows ReAtrium's exact hooks, Base UI classes, security rules, and theme tokens.
+
+```php
+add_action( 'reatrium_register_modules', function ( ReAtrium_Module_Registry $registry ): void {
+	$registry->register( new My_Custom_App_Module() );
+} );
+```
+
+> Want to see a complete working add-on? Check out [`examples/reatrium-module-starter/`](examples/reatrium-module-starter/) — a ready-to-install **Employee Onboarding Checklists** module with AI plan generation, 3-column UI, and global search integration.
+
+---
+
+## Enterprise-Grade AI Governance (Optional AIGIS Pairing)
+
+ReAtrium runs standalone out of the box using WordPress 7+ native AI (`wp_ai_client_prompt()` and `Settings → Connectors`). When paired with **[AIGIS](https://github.com/Jason-Gunn/aigis)** on the same site, ReAtrium automatically connects to AIGIS as its control plane — unlocking centralized agent registries, kill-switches, PII/DLP guardrails, zone enforcement, monthly budgets, and immutable audit trails across both core and custom modules.
+
+---
+
+## Quick Start
+
+1. **Install & Activate** ReAtrium on WordPress 7.0+ (PHP 8.1+).
+2. Open **WP Admin → ReAtrium → Setup Wizard** to set your company name, departments, active modules, and optional demo data.
+3. Configure your preferred AI provider under **Settings → Connectors** (WordPress 7+ AI Client).
+4. Visit **`/intranet/`** (or `?reatrium_portal=1` on Plain permalinks) to explore your workspace.
+
+---
+
+## Documentation & Resources
+
+- **For Teams & Admins:** [User & Administrator Guide](docs/USER-GUIDE.md)
+- **For Module Creators:** [Module SDK Guide](docs/MODULE-SDK.md) · [Starter Module Plugin](examples/reatrium-module-starter/)
+- **For Theme Developers:** [Theme & Appearance Developer Guide](docs/THEME-DEVELOPMENT.md)
+- **For AI-Assisted Development:** [ReAtrium LLM Developer Skill (`SKILL.md`)](skills/reatrium-developer/SKILL.md)
+- **For Governance & Security:** [AIGIS v2 Integration Specification](docs/AIGIS-INTEGRATION.md)
+
+---
 
 ## Requirements
 
