@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="assets/img/reatrium-github-header-hdmi.png" alt="ReAtrium for WordPress — The AI-native home for your team and your custom internal tools." width="100%">
+  <img src="assets/img/reatrium-github-header-hdmi.png" alt="ReAtrium for WordPress: The AI-native home for your team and your custom internal tools." width="100%">
 </p>
 
 # ReAtrium
 
-**More than an intranet — a base of operations for your team and the custom tools you build for them.**
+**More than an intranet, it's a base of operations for your team and the custom tools you build for them.**
 
-ReAtrium is an open-source, AI-native internal workspace and application platform built on **WordPress 7+**. Out of the box, it gives your team a clean, private company hub — announcements, searchable handbook & SOPs, people directory, internal helpdesk, and a unified AI workspace assistant. Under the hood, it provides the shared infrastructure, security isolation, UI shell, theming, and AI plumbing so your team can build and host **bespoke internal apps** without paying per-seat SaaS taxes or rebuilding the basics from scratch.
+ReAtrium is an open-source, AI-native internal workspace and application platform built on **WordPress 7+**. Out of the box, it gives your team a clean, private company hub, announcements, searchable handbook & SOPs, people directory, internal helpdesk, and a unified AI workspace assistant. Under the hood, it provides the shared infrastructure, security isolation, UI shell, theming, and AI plumbing so your team can build and host **bespoke internal apps** without paying per-seat SaaS taxes or rebuilding the basics from scratch.
 
 ---
 
@@ -14,11 +14,11 @@ ReAtrium is an open-source, AI-native internal workspace and application platfor
 
 We are entering a world where small and mid-sized businesses no longer need to bend their workflows around bloated, one-size-fits-all SaaS suites. With modern AI coding tools, internal teams can build focused apps tailored to *their exact business* in days instead of quarters.
 
-The hard part isn't building the app — it's everything around it: authentication, role-based isolation, navigation, global search, dark/light theming, mobile responsiveness, AI connectors, and data governance.
+The hard part isn't building the app, it's everything around it: authentication, role-based isolation, navigation, global search, dark/light theming, mobile responsiveness, AI connectors, and data governance.
 
 **ReAtrium handles the foundation so you can focus on the tools that move your business forward.**
 
-- **Easy Out of the Box:** Drop it into WordPress 7+, run the Setup Wizard, and launch a distraction-free employee portal at `/intranet/` in minutes — completely isolated from your public website.
+- **Easy Out of the Box:** Drop it into WordPress 7+, run the Setup Wizard, and launch a distraction-free employee portal at `/intranet/` in minutes, completely isolated from your public website.
 - **Adaptable to Your Team:** Toggle built-in modules on or off, choose from 6 curated dark/light/high-contrast themes (or create your own), and tailor departments and role access to match how your company operates.
 - **Built for Developers & AI-Assisted Builders:** Every custom tool is a clean WordPress module extending `ReAtrium_Abstract_Module`. Point your favorite LLM coding assistant at our built-in [Developer Skill](skills/reatrium-developer/SKILL.md) to scaffold new modules and themes that plug right into the UI, global search, and AI assistant.
 
@@ -26,7 +26,7 @@ The hard part isn't building the app — it's everything around it: authenticati
 
 ## Ready to Use on Day One
 
-ReAtrium ships with a complete set of core modules — all sharing a consistent, responsive **3-column Base UI** (collapsible sidebar, left filters/sub-nav with automatic mobile dropdown, stretching center stage, right page-tools rail, centered `Ctrl K` global search, and a top-right alerts, theme, and user tray):
+ReAtrium ships with a complete set of core modules, all sharing a consistent, responsive **3-column Base UI** (collapsible sidebar, left filters/sub-nav with automatic mobile dropdown, stretching center stage, right page-tools rail, centered `Ctrl K` global search, and a top-right alerts, theme, and user tray):
 
 | Module | What It Gives Your Team |
 | :--- | :--- |
@@ -42,12 +42,12 @@ ReAtrium ships with a complete set of core modules — all sharing a consistent,
 
 ## Built as a Home for Your Custom Apps
 
-When your team needs a custom tool — an onboarding tracker, equipment checkout, client intake calculator, shift scheduler, or vendor portal — you don't have to spin up a separate app stack. Build it as a **ReAtrium Module** and inherit the entire platform automatically:
+When your team needs a custom tool, an onboarding tracker, equipment checkout, client intake calculator, shift scheduler, or vendor portal, you don't have to spin up a separate app stack. Build it as a **ReAtrium Module** and inherit the entire platform automatically:
 
 - **Automatic Isolation Wall:** Declare your private CPTs and taxonomies once; ReAtrium hides them from public search, RSS feeds, XML sitemaps, and unauthenticated REST routes.
 - **Consistent 3-Column UI & Mobile Support:** Register `left_callback`, `callback`, and `right_callback`, use `ReAtrium_Portal::render_filter_rail()` for automatic desktop lists + mobile dropdowns, and inherit every theme preset via `--ra-*` CSS variables.
 - **Whole-Intranet Search & Alerts:** Hook `reatrium_portal_search_results` and `reatrium_portal_alerts` so your custom app shows up in the global `Ctrl K` search bar and top-right notification bell.
-- **Native WordPress 7+ AI & Abilities:** Register WordPress Abilities (`wp_register_ability()`) and call `ReAtrium_AI_Gateway::generate()` — your new tool is automatically discoverable by **Ask ReAtrium**.
+- **Native WordPress 7+ AI & Abilities:** Register WordPress Abilities (`wp_register_ability()`) and call `ReAtrium_AI_Gateway::generate()` your new tool is automatically discoverable by **Ask ReAtrium**.
 - **AI-Ready Developer Skill:** Hand [`skills/reatrium-developer/SKILL.md`](skills/reatrium-developer/SKILL.md) to Claude, Cursor, Gemini, or Codex so your AI coding partner already knows ReAtrium's exact hooks, Base UI classes, security rules, and theme tokens.
 
 ```php
@@ -56,13 +56,13 @@ add_action( 'reatrium_register_modules', function ( ReAtrium_Module_Registry $re
 } );
 ```
 
-> Want to see a complete working add-on? Check out [`examples/reatrium-module-starter/`](examples/reatrium-module-starter/) — a ready-to-install **Employee Onboarding Checklists** module with AI plan generation, 3-column UI, and global search integration.
+> Want to see a complete working add-on? Check out [`examples/reatrium-module-starter/`](examples/reatrium-module-starter/), a ready-to-install **Employee Onboarding Checklists** module with AI plan generation, 3-column UI, and global search integration.
 
 ---
 
 ## Enterprise-Grade AI Governance (Optional AIGIS Pairing)
 
-ReAtrium runs standalone out of the box using WordPress 7+ native AI (`wp_ai_client_prompt()` and `Settings → Connectors`). When paired with **[AIGIS](https://github.com/Jason-Gunn/aigis)** on the same site, ReAtrium automatically connects to AIGIS as its control plane — unlocking centralized agent registries, kill-switches, PII/DLP guardrails, zone enforcement, monthly budgets, and immutable audit trails across both core and custom modules.
+ReAtrium runs standalone out of the box using WordPress 7+ native AI (`wp_ai_client_prompt()` and `Settings → Connectors`). When paired with **[AIGIS](https://github.com/Jason-Gunn/aigis)** on the same site, ReAtrium automatically connects to AIGIS as its control plane, unlocking centralized agent registries, kill-switches, PII/DLP guardrails, zone enforcement, monthly budgets, and immutable audit trails across both core and custom modules.
 
 ---
 
