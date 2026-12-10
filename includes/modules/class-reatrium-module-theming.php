@@ -270,7 +270,7 @@ class ReAtrium_Module_Theming extends ReAtrium_Abstract_Module {
 			$css .= sprintf( "html[data-ra-preset=\"%s\"]{%s}\n", esc_attr( $slug ), implode( ';', $decls ) );
 		}
 
-		$custom_css = trim( wp_strip_all_tags( (string) get_option( 'reatrium_custom_portal_css', '' ) ) );
+		$custom_css = str_ireplace( '</style', '', trim( wp_strip_all_tags( (string) get_option( 'reatrium_custom_portal_css', '' ) ) ) );
 		if ( $custom_css !== '' ) {
 			$css .= "\n/* ReAtrium Custom Portal CSS */\n" . $custom_css . "\n";
 		}

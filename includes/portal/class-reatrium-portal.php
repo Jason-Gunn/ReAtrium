@@ -227,16 +227,17 @@ class ReAtrium_Portal {
 			wp_send_json_success( [ 'groups' => [] ] );
 		}
 
-		$groups = [];
+		$groups   = [];
+		$registry = ReAtrium_Module_Registry::instance();
 
 		// 1. Announcements.
-		$announces = get_posts( [
+		$announces = $registry->is_enabled( 'announcements' ) ? get_posts( [
 			'post_type'               => 'reatrium_announce',
 			'post_status'             => 'publish',
 			's'                       => $query,
 			'posts_per_page'          => 4,
 			'reatrium_internal_query' => true,
-		] );
+		] ) : [];
 		if ( ! empty( $announces ) ) {
 			$items = [];
 			foreach ( $announces as $p ) {
@@ -254,13 +255,13 @@ class ReAtrium_Portal {
 		}
 
 		// 2. Handbook & SOPs.
-		$docs = get_posts( [
+		$docs = $registry->is_enabled( 'knowledge_base' ) ? get_posts( [
 			'post_type'               => 'reatrium_kb',
 			'post_status'             => 'publish',
 			's'                       => $query,
 			'posts_per_page'          => 4,
 			'reatrium_internal_query' => true,
-		] );
+		] ) : [];
 		if ( ! empty( $docs ) ) {
 			$items = [];
 			foreach ( $docs as $doc ) {
@@ -279,26 +280,28 @@ class ReAtrium_Portal {
 		}
 
 		// 3. People Directory.
-		$all_users   = get_users( [
-			'role__in' => ReAtrium_Isolation::allowed_roles(),
-			'number'   => 100,
-			'orderby'  => 'display_name',
-		] );
-		$needle      = mb_strtolower( $query, 'UTF-8' );
 		$people_hits = [];
-		foreach ( $all_users as $u ) {
-			$title  = (string) get_user_meta( $u->ID, 'reatrium_job_title', true );
-			$dept   = (string) get_user_meta( $u->ID, 'reatrium_department', true ) ?: 'General';
-			$skills = (string) get_user_meta( $u->ID, 'reatrium_skills', true );
-			$hay    = mb_strtolower( $u->display_name . ' ' . $title . ' ' . $dept . ' ' . $skills, 'UTF-8' );
-			if ( str_contains( $hay, $needle ) ) {
-				$people_hits[] = [
-					'title' => $u->display_name,
-					'meta'  => $title !== '' ? $title : $dept,
-					'url'   => add_query_arg( 'q', $u->display_name, self::portal_url( 'directory' ) ),
-				];
-				if ( count( $people_hits ) >= 4 ) {
-					break;
+		if ( $registry->is_enabled( 'directory' ) ) {
+			$all_users = get_users( [
+				'role__in' => ReAtrium_Isolation::allowed_roles(),
+				'number'   => 100,
+				'orderby'  => 'display_name',
+			] );
+			$needle    = mb_strtolower( $query, 'UTF-8' );
+			foreach ( $all_users as $u ) {
+				$title  = (string) get_user_meta( $u->ID, 'reatrium_job_title', true );
+				$dept   = (string) get_user_meta( $u->ID, 'reatrium_department', true ) ?: 'General';
+				$skills = (string) get_user_meta( $u->ID, 'reatrium_skills', true );
+				$hay    = mb_strtolower( $u->display_name . ' ' . $title . ' ' . $dept . ' ' . $skills, 'UTF-8' );
+				if ( str_contains( $hay, $needle ) ) {
+					$people_hits[] = [
+						'title' => $u->display_name,
+						'meta'  => $title !== '' ? $title : $dept,
+						'url'   => add_query_arg( 'q', $u->display_name, self::portal_url( 'directory' ) ),
+					];
+					if ( count( $people_hits ) >= 4 ) {
+						break;
+					}
 				}
 			}
 		}
@@ -310,17 +313,20 @@ class ReAtrium_Portal {
 		}
 
 		// 4. Internal Requests (scoped to own requests unless editor).
-		$req_args = [
-			'post_type'               => 'reatrium_request',
-			'post_status'             => 'publish',
-			's'                       => $query,
-			'posts_per_page'          => 4,
-			'reatrium_internal_query' => true,
-		];
-		if ( ! current_user_can( 'edit_others_posts' ) ) {
-			$req_args['author'] = get_current_user_id();
+		$reqs = [];
+		if ( $registry->is_enabled( 'requests' ) ) {
+			$req_args = [
+				'post_type'               => 'reatrium_request',
+				'post_status'             => 'publish',
+				's'                       => $query,
+				'posts_per_page'          => 4,
+				'reatrium_internal_query' => true,
+			];
+			if ( ! current_user_can( 'edit_others_posts' ) ) {
+				$req_args['author'] = get_current_user_id();
+			}
+			$reqs = get_posts( $req_args );
 		}
-		$reqs = get_posts( $req_args );
 		if ( ! empty( $reqs ) ) {
 			$items = [];
 			foreach ( $reqs as $r ) {

@@ -60,6 +60,7 @@ class ReAtrium_Activator {
 				'directory'      => true,
 				'requests'       => true,
 				'public_ai'      => true,
+				'theming'        => true,
 			] );
 		}
 		if ( false === get_option( 'reatrium_setup_completed' ) ) {

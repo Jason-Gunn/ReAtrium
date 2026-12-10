@@ -1,0 +1,4 @@
+#
+# Fixes GitHub's misclassification of .php files as Hack
+#
+*.php linguist-language=PHP

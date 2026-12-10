@@ -194,7 +194,7 @@ class ReAtrium_Admin {
 				$default_theme   = sanitize_key( wp_unslash( $_POST['default_theme'] ?? 'midnight' ) );
 				$allow_user      = ! empty( $_POST['allow_user_theme'] ) ? '1' : '0';
 				$override_accent = ! empty( $_POST['override_preset_accent'] ) ? '1' : '0';
-				$custom_css      = trim( wp_strip_all_tags( (string) wp_unslash( $_POST['custom_portal_css'] ?? '' ) ) );
+				$custom_css      = str_ireplace( '</style', '', trim( wp_strip_all_tags( (string) wp_unslash( $_POST['custom_portal_css'] ?? '' ) ) ) );
 
 				$presets = ReAtrium_Module_Theming::get_presets();
 				if ( ! isset( $presets[ $default_theme ] ) ) {

@@ -28,21 +28,23 @@ $user_initials = ReAtrium_Portal::user_initials( $current_user->display_name );
 $user_role     = ! empty( $current_user->roles ) ? ucfirst( (string) $current_user->roles[0] ) : __( 'Member', 'reatrium' );
 
 // Collect notifications/alerts from ReAtrium & connected modules (e.g. AIGIS).
-$portal_alerts = [];
-$pinned_waiting = get_posts( [
-	'post_type'               => 'reatrium_announce',
-	'post_status'             => 'publish',
-	'posts_per_page'          => 20,
-	'meta_key'                => '_reatrium_pinned',
-	'meta_value'              => '1',
-	'fields'                  => 'ids',
-	'reatrium_internal_query' => true,
-] );
-$unacked_count = 0;
-foreach ( $pinned_waiting as $pid ) {
-	$acks = array_map( 'intval', (array) get_post_meta( (int) $pid, '_reatrium_ack_users', true ) );
-	if ( ! in_array( (int) $current_user->ID, $acks, true ) ) {
-		$unacked_count++;
+$portal_alerts  = [];
+$unacked_count  = 0;
+if ( ReAtrium_Module_Registry::instance()->is_enabled( 'announcements' ) ) {
+	$pinned_waiting = get_posts( [
+		'post_type'               => 'reatrium_announce',
+		'post_status'             => 'publish',
+		'posts_per_page'          => 20,
+		'meta_key'                => '_reatrium_pinned',
+		'meta_value'              => '1',
+		'fields'                  => 'ids',
+		'reatrium_internal_query' => true,
+	] );
+	foreach ( $pinned_waiting as $pid ) {
+		$acks = array_map( 'intval', (array) get_post_meta( (int) $pid, '_reatrium_ack_users', true ) );
+		if ( ! in_array( (int) $current_user->ID, $acks, true ) ) {
+			$unacked_count++;
+		}
 	}
 }
 if ( $unacked_count > 0 ) {

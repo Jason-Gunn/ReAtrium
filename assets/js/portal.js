@@ -175,6 +175,12 @@
 			.replace(/"/g, '&quot;');
 	}
 
+	function safeUrl(url) {
+		var u = String(url || '').trim();
+		if (/^(https?:\/\/|\/|#)/i.test(u)) return u;
+		return '#';
+	}
+
 	function runSearch() {
 		if (!searchWrap || !searchInput || !searchDropdown) return;
 		var q = searchInput.value.trim();
@@ -205,7 +211,7 @@
 					groups.forEach(function (g) {
 						html += '<div class="ra-search-group">' + escapeHtml(g.label) + ' (' + g.items.length + ')</div>';
 						g.items.forEach(function (item) {
-							html += '<a class="ra-search-item" href="' + escapeHtml(item.url) + '"><span>' + escapeHtml(item.title) + '</span><span class="ra-search-meta">' + escapeHtml(item.meta || '') + '</span></a>';
+							html += '<a class="ra-search-item" href="' + escapeHtml(safeUrl(item.url)) + '"><span>' + escapeHtml(item.title) + '</span><span class="ra-search-meta">' + escapeHtml(item.meta || '') + '</span></a>';
 						});
 					});
 					searchDropdown.innerHTML = html;
