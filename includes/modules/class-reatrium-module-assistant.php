@@ -149,21 +149,32 @@ class ReAtrium_Module_Assistant extends ReAtrium_Abstract_Module {
 	 */
 	public function render_right_rail(): void {
 		$active_abilities = ReAtrium_Module_Registry::instance()->collect_abilities( 'intranet' );
+		$ai_ready         = ReAtrium_AI_Gateway::is_ai_available();
+		$aigis_on         = ReAtrium_AI_Gateway::is_aigis_active();
 		?>
 		<div class="ra-widget">
 			<h3><?php esc_html_e( 'Assistant status', 'reatrium' ); ?></h3>
-			<div class="ra-metrics is-two">
-				<div>
-					<div class="ra-metric-num is-accent"><?php echo esc_html( (string) count( $active_abilities ) ); ?></div>
-					<div class="ra-metric-label"><?php esc_html_e( 'Active abilities', 'reatrium' ); ?></div>
+			<div class="ra-stat-list">
+				<div class="ra-stat-row">
+					<span class="ra-stat-label">
+						<span class="ra-dot" style="background:var(--ra-accent-text);"></span>
+						<span><?php esc_html_e( 'Active abilities', 'reatrium' ); ?></span>
+					</span>
+					<span class="ra-stat-val is-accent"><?php echo esc_html( (string) count( $active_abilities ) ); ?></span>
 				</div>
-				<div>
-					<div class="ra-metric-num" style="font-size:14px;padding-top:3px;">
-						<?php echo ReAtrium_AI_Gateway::is_ai_available() ? esc_html__( 'Ready', 'reatrium' ) : esc_html__( 'Offline', 'reatrium' ); ?>
-					</div>
-					<div class="ra-metric-label">
-						<?php echo ReAtrium_AI_Gateway::is_aigis_active() ? esc_html__( 'AIGIS Governed', 'reatrium' ) : esc_html__( 'WP 7+ AI', 'reatrium' ); ?>
-					</div>
+				<div class="ra-stat-row">
+					<span class="ra-stat-label">
+						<span class="ra-dot" style="background:<?php echo $ai_ready ? '#22c55e' : '#f59e0b'; ?>;"></span>
+						<span><?php esc_html_e( 'WP 7+ AI Client', 'reatrium' ); ?></span>
+					</span>
+					<span class="ra-stat-val"><?php echo $ai_ready ? esc_html__( 'Ready', 'reatrium' ) : esc_html__( 'Offline', 'reatrium' ); ?></span>
+				</div>
+				<div class="ra-stat-row">
+					<span class="ra-stat-label">
+						<span class="ra-dot" style="background:<?php echo $aigis_on ? '#38bdf8' : '#94a3b8'; ?>;"></span>
+						<span><?php esc_html_e( 'Governance', 'reatrium' ); ?></span>
+					</span>
+					<span class="ra-stat-val"><?php echo $aigis_on ? esc_html__( 'AIGIS', 'reatrium' ) : esc_html__( 'Built-in', 'reatrium' ); ?></span>
 				</div>
 			</div>
 		</div>
@@ -173,7 +184,7 @@ class ReAtrium_Module_Assistant extends ReAtrium_Abstract_Module {
 			<?php if ( empty( $active_abilities ) ) : ?>
 				<p class="ra-widget-desc"><?php esc_html_e( 'Enable intranet modules in Settings → Modules to connect abilities.', 'reatrium' ); ?></p>
 			<?php else : ?>
-				<div style="display:flex;flex-wrap:wrap;gap:6px;">
+				<div style="display:flex;flex-wrap:wrap;gap:6px;padding:0 12px;">
 					<?php foreach ( $active_abilities as $ability ) : ?>
 						<code class="ra-code-chip"><?php echo esc_html( $ability ); ?></code>
 					<?php endforeach; ?>

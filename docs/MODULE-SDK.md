@@ -118,7 +118,10 @@ public function render_left_rail(): void {
 - `ReAtrium_Portal::dept_color( string $name )` — Returns a consistent dot hex color for any department or status.
 - `ReAtrium_Portal::user_initials( string $name )` — Returns 1–2 uppercase initials for `.ra-post-avatar`.
 - **Card markup:** `.ra-card` → `.ra-post-inner` → `.ra-post-avatar` + `.ra-post-content` (`.ra-post-meta-row`, `.ra-post-title`, `.ra-post-body`).
-- **Right-rail markup:** `.ra-widget` (static tools/AI boxes), `.ra-metrics` (2- or 3-column KPI numbers), `.ra-composer` (`<details>` collapsible forms with `.ra-composer-plus` and `.ra-composer-form`), `.ra-btn-primary`, `.ra-btn`, `.ra-input`, `.reatrium-ai-box`.
+- **Right-rail markup (borderless, mirrors the left rail):**
+  - Place primary action buttons (`.ra-btn-primary`) at the **top** of the right rail so they align with the top item on the left rail; place optional helper text (`.ra-widget-desc`) *underneath* the button.
+  - Render *At a glance* stats as lists (`.ra-stat-list` → `.ra-stat-row` → `.ra-stat-label` + `.ra-stat-val`) so they visually match the left-rail filter rows.
+  - Trigger multi-field creation/editing forms via a single-line `.ra-rail-action` button (`data-ra-modal-open="myModalId"`) paired with a native `<dialog class="ra-modal" id="myModalId">` (with `.ra-modal-head`, `.ra-modal-body`, `.ra-modal-field`, `.ra-modal-foot`, and `data-ra-modal-close`). Add `data-ra-modal-auto-open="1"` if a modal should re-open automatically after a POST response (e.g. to show generated AI output).
 - **Theme safety:** Always use `var(--ra-*)` CSS custom properties instead of hardcoded colors. See [THEME-DEVELOPMENT.md](THEME-DEVELOPMENT.md).
 
 ### POST-Redirect-GET Pattern

@@ -482,13 +482,18 @@ class ReAtrium_Module_KB extends ReAtrium_Abstract_Module {
 	 */
 	public function render_right_rail(): void {
 		$departments = (array) get_option( 'reatrium_departments', [ 'General', 'Operations', 'IT', 'HR', 'Sales' ] );
+		$total_docs  = count( get_posts( [
+			'post_type'               => 'reatrium_kb',
+			'post_status'             => 'publish',
+			'posts_per_page'          => 200,
+			'fields'                  => 'ids',
+			'reatrium_internal_query' => true,
+		] ) );
 		?>
 		<div class="ra-widget">
-			<h3><?php esc_html_e( 'Ask the handbook', 'reatrium' ); ?></h3>
-			<p class="ra-widget-desc"><?php esc_html_e( 'Get cited answers straight from your company SOPs and policies.', 'reatrium' ); ?></p>
-			<form method="post" style="display:flex;flex-direction:column;gap:8px;">
+			<form method="post" style="display:flex;flex-direction:column;gap:8px;margin:0;">
 				<?php wp_nonce_field( 'reatrium_ask_kb_nonce' ); ?>
-				<input type="text" name="kb_question" class="ra-input" value="<?php echo esc_attr( $this->question ); ?>" placeholder="<?php esc_attr_e( 'e.g. PTO policy or VPN setup?', 'reatrium' ); ?>" required>
+				<input type="text" name="kb_question" class="ra-input" value="<?php echo esc_attr( $this->question ); ?>" placeholder="<?php esc_attr_e( 'Ask the handbook (e.g. PTO, VPN)...', 'reatrium' ); ?>" required>
 				<select name="kb_filter_dept" class="ra-input">
 					<option value=""><?php esc_html_e( 'All Departments', 'reatrium' ); ?></option>
 					<?php foreach ( $departments as $dept ) : ?>
@@ -496,9 +501,10 @@ class ReAtrium_Module_KB extends ReAtrium_Abstract_Module {
 					<?php endforeach; ?>
 				</select>
 				<button type="submit" name="reatrium_ask_kb" value="1" class="ra-btn-primary">
-					✨ <?php esc_html_e( 'Ask AI', 'reatrium' ); ?>
+					✨ <?php esc_html_e( 'Ask handbook AI', 'reatrium' ); ?>
 				</button>
 			</form>
+			<p class="ra-widget-desc"><?php esc_html_e( 'Cited answers from internal SOPs and policies.', 'reatrium' ); ?></p>
 			<?php if ( is_array( $this->qa_result ) ) : ?>
 				<div class="reatrium-ai-box">
 					<?php echo wp_kses_post( wpautop( esc_html( $this->qa_result['answer'] ) ) ); ?>
@@ -519,65 +525,127 @@ class ReAtrium_Module_KB extends ReAtrium_Abstract_Module {
 			<?php endif; ?>
 		</div>
 
+		<div class="ra-widget">
+			<h3><?php esc_html_e( 'At a glance', 'reatrium' ); ?></h3>
+			<div class="ra-stat-list">
+				<div class="ra-stat-row">
+					<span class="ra-stat-label">
+						<span class="ra-dot" style="background:var(--ra-accent-text);"></span>
+						<span><?php esc_html_e( 'Handbook SOPs', 'reatrium' ); ?></span>
+					</span>
+					<span class="ra-stat-val is-accent"><?php echo esc_html( (string) $total_docs ); ?></span>
+				</div>
+				<div class="ra-stat-row">
+					<span class="ra-stat-label">
+						<span class="ra-dot" style="background:#38bdf8;"></span>
+						<span><?php esc_html_e( 'Departments', 'reatrium' ); ?></span>
+					</span>
+					<span class="ra-stat-val"><?php echo esc_html( (string) count( $departments ) ); ?></span>
+				</div>
+			</div>
+		</div>
+
+		<?php if ( current_user_can( 'edit_posts' ) || current_user_can( 'publish_posts' ) ) : ?>
+			<div class="ra-widget">
+				<?php if ( current_user_can( 'edit_posts' ) ) : ?>
+					<button class="ra-rail-action" type="button" data-ra-modal-open="raDraftSopModal">
+						<span>✨ <?php esc_html_e( 'Draft an SOP with AI', 'reatrium' ); ?></span>
+						<span class="ra-rail-action-plus">+</span>
+					</button>
+				<?php endif; ?>
+				<?php if ( current_user_can( 'publish_posts' ) ) : ?>
+					<button class="ra-rail-action" type="button" data-ra-modal-open="raAddKbModal">
+						<span><?php esc_html_e( 'Add handbook article / SOP', 'reatrium' ); ?></span>
+						<span class="ra-rail-action-plus">+</span>
+					</button>
+				<?php endif; ?>
+			</div>
+		<?php endif; ?>
+
 		<?php if ( current_user_can( 'edit_posts' ) ) : ?>
-			<details class="ra-composer" <?php echo is_array( $this->sop_result ) ? 'open' : ''; ?>>
-				<summary>
-					<span>✨ <?php esc_html_e( 'Draft an SOP with AI', 'reatrium' ); ?></span>
-					<span class="ra-composer-plus">+</span>
-				</summary>
-				<div class="ra-composer-form">
-					<form method="post" style="display:flex;flex-direction:column;gap:8px;">
-						<?php wp_nonce_field( 'reatrium_draft_sop_nonce' ); ?>
-						<input type="text" name="sop_title" value="<?php echo esc_attr( $this->sop_title_in ); ?>" placeholder="<?php esc_attr_e( 'SOP title...', 'reatrium' ); ?>" required>
-						<textarea name="sop_notes" rows="3" placeholder="<?php esc_attr_e( 'Rough bullet points / notes...', 'reatrium' ); ?>" required></textarea>
-						<button type="submit" name="reatrium_draft_sop" value="1" class="ra-btn-primary">
+			<dialog class="ra-modal" id="raDraftSopModal" aria-labelledby="raDraftSopTitle"<?php echo is_array( $this->sop_result ) ? ' data-ra-modal-auto-open="1"' : ''; ?>>
+				<div class="ra-modal-head">
+					<h2 id="raDraftSopTitle">✨ <?php esc_html_e( 'Draft an SOP from notes with AI', 'reatrium' ); ?></h2>
+					<button class="ra-modal-close" type="button" data-ra-modal-close aria-label="<?php esc_attr_e( 'Close', 'reatrium' ); ?>">✕</button>
+				</div>
+				<form method="post">
+					<?php wp_nonce_field( 'reatrium_draft_sop_nonce' ); ?>
+					<div class="ra-modal-body">
+						<div class="ra-modal-field">
+							<label for="raSopTitle"><?php esc_html_e( 'SOP title', 'reatrium' ); ?></label>
+							<input type="text" id="raSopTitle" name="sop_title" value="<?php echo esc_attr( $this->sop_title_in ); ?>" placeholder="<?php esc_attr_e( 'e.g. New Employee Laptop Onboarding', 'reatrium' ); ?>" required>
+						</div>
+						<div class="ra-modal-field">
+							<label for="raSopNotes"><?php esc_html_e( 'Rough notes / bullet points', 'reatrium' ); ?></label>
+							<textarea id="raSopNotes" name="sop_notes" rows="5" placeholder="<?php esc_attr_e( 'Order laptop 2 weeks ahead, enroll in MDM, install VPN, hand off on Day 1...', 'reatrium' ); ?>" required></textarea>
+						</div>
+					</div>
+					<div class="ra-modal-foot">
+						<button class="ra-btn-ghost" type="button" data-ra-modal-close><?php esc_html_e( 'Close', 'reatrium' ); ?></button>
+						<button type="submit" name="reatrium_draft_sop" value="1" class="ra-btn-solid">
 							✨ <?php esc_html_e( 'Generate SOP draft', 'reatrium' ); ?>
 						</button>
-					</form>
-					<?php if ( is_array( $this->sop_result ) ) : ?>
+					</div>
+				</form>
+				<?php if ( is_array( $this->sop_result ) ) : ?>
+					<div class="ra-modal-body" style="border-top:1px solid var(--ra-border);">
 						<div class="reatrium-ai-box">
 							<?php echo wp_kses_post( wpautop( esc_html( $this->sop_result['draft'] ) ) ); ?>
-							<?php if ( ! empty( $this->sop_result['ok'] ) && current_user_can( 'publish_posts' ) ) : ?>
-								<form method="post" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;">
-									<?php wp_nonce_field( 'reatrium_add_kb_nonce' ); ?>
-									<input type="hidden" name="kb_title" value="<?php echo esc_attr( $this->sop_title_in ); ?>">
-									<input type="hidden" name="kb_content" value="<?php echo esc_attr( $this->sop_result['draft'] ); ?>">
-									<select name="kb_department">
-										<?php foreach ( $departments as $dept ) : ?>
-											<option value="<?php echo esc_attr( $dept ); ?>"><?php echo esc_html( $dept ); ?></option>
-										<?php endforeach; ?>
-									</select>
-									<button type="submit" name="reatrium_add_kb" value="1" class="ra-btn-primary">
-										<?php esc_html_e( 'Publish to Handbook', 'reatrium' ); ?>
-									</button>
-								</form>
-							<?php endif; ?>
 						</div>
-					<?php endif; ?>
-				</div>
-			</details>
+						<?php if ( ! empty( $this->sop_result['ok'] ) && current_user_can( 'publish_posts' ) ) : ?>
+							<form method="post" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+								<?php wp_nonce_field( 'reatrium_add_kb_nonce' ); ?>
+								<input type="hidden" name="kb_title" value="<?php echo esc_attr( $this->sop_title_in ); ?>">
+								<input type="hidden" name="kb_content" value="<?php echo esc_attr( $this->sop_result['draft'] ); ?>">
+								<select name="kb_department" class="ra-input" style="flex:1;min-width:140px;">
+									<?php foreach ( $departments as $dept ) : ?>
+										<option value="<?php echo esc_attr( $dept ); ?>"><?php echo esc_html( $dept ); ?></option>
+									<?php endforeach; ?>
+								</select>
+								<button type="submit" name="reatrium_add_kb" value="1" class="ra-btn-solid">
+									<?php esc_html_e( 'Publish to Handbook', 'reatrium' ); ?>
+								</button>
+							</form>
+						<?php endif; ?>
+					</div>
+				<?php endif; ?>
+			</dialog>
 		<?php endif; ?>
 
 		<?php if ( current_user_can( 'publish_posts' ) ) : ?>
-			<details class="ra-composer">
-				<summary>
-					<span><?php esc_html_e( 'Add handbook article / SOP', 'reatrium' ); ?></span>
-					<span class="ra-composer-plus">+</span>
-				</summary>
-				<form method="post" class="ra-composer-form">
+			<dialog class="ra-modal" id="raAddKbModal" aria-labelledby="raAddKbTitle">
+				<div class="ra-modal-head">
+					<h2 id="raAddKbTitle"><?php esc_html_e( 'Add handbook article / SOP', 'reatrium' ); ?></h2>
+					<button class="ra-modal-close" type="button" data-ra-modal-close aria-label="<?php esc_attr_e( 'Close', 'reatrium' ); ?>">✕</button>
+				</div>
+				<form method="post">
 					<?php wp_nonce_field( 'reatrium_add_kb_nonce' ); ?>
-					<input type="text" name="kb_title" placeholder="<?php esc_attr_e( 'Article title...', 'reatrium' ); ?>" required>
-					<select name="kb_department">
-						<?php foreach ( $departments as $dept ) : ?>
-							<option value="<?php echo esc_attr( $dept ); ?>"><?php echo esc_html( $dept ); ?></option>
-						<?php endforeach; ?>
-					</select>
-					<textarea name="kb_content" rows="4" placeholder="<?php esc_attr_e( 'Article content...', 'reatrium' ); ?>" required></textarea>
-					<button type="submit" name="reatrium_add_kb" value="1" class="ra-btn-primary">
-						<?php esc_html_e( 'Publish article', 'reatrium' ); ?>
-					</button>
+					<div class="ra-modal-body">
+						<div class="ra-modal-field">
+							<label for="raKbTitle"><?php esc_html_e( 'Article title', 'reatrium' ); ?></label>
+							<input type="text" id="raKbTitle" name="kb_title" required>
+						</div>
+						<div class="ra-modal-field">
+							<label for="raKbDept"><?php esc_html_e( 'Department', 'reatrium' ); ?></label>
+							<select id="raKbDept" name="kb_department">
+								<?php foreach ( $departments as $dept ) : ?>
+									<option value="<?php echo esc_attr( $dept ); ?>"><?php echo esc_html( $dept ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</div>
+						<div class="ra-modal-field">
+							<label for="raKbContent"><?php esc_html_e( 'Content', 'reatrium' ); ?></label>
+							<textarea id="raKbContent" name="kb_content" rows="6" required></textarea>
+						</div>
+					</div>
+					<div class="ra-modal-foot">
+						<button class="ra-btn-ghost" type="button" data-ra-modal-close><?php esc_html_e( 'Cancel', 'reatrium' ); ?></button>
+						<button type="submit" name="reatrium_add_kb" value="1" class="ra-btn-solid">
+							<?php esc_html_e( 'Publish article', 'reatrium' ); ?>
+						</button>
+					</div>
 				</form>
-			</details>
+			</dialog>
 		<?php endif; ?>
 		<?php
 	}

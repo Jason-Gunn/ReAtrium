@@ -138,28 +138,61 @@ public function render_left_rail(): void {
 </article>
 ```
 
-**Right Rail Widgets & Collapsible Composer:**
+**Right Rail (Borderless, Mirrors Left Rail + Native `<dialog>` Modal for Forms):**
+- Place the primary action button (`.ra-btn-primary`) at the **top** of the right rail (aligned with the top item of the left rail); put any helper copy (`.ra-widget-desc`) *under* the button.
+- Render *At a glance* stats as `.ra-stat-list` rows matching the left-rail filter rows.
+- Use `.ra-rail-action` (`data-ra-modal-open="myModal"`) + `<dialog class="ra-modal" id="myModal">` for multi-field create/edit forms instead of cramming forms into the narrow `256px` rail. Add `data-ra-modal-auto-open="1"` when a POST response should re-open the modal automatically.
+
 ```html
 <div class="ra-widget">
+  <button class="ra-btn-primary" type="button" data-ra-modal-open="myCreateModal">✨ Primary top action</button>
+  <p class="ra-widget-desc">Optional helper description sits under the button.</p>
+</div>
+
+<div class="ra-widget">
   <h3>At a glance</h3>
-  <div class="ra-metrics is-two">
-    <div><div class="ra-metric-num is-accent">4</div><div class="ra-metric-label">Open</div></div>
-    <div><div class="ra-metric-num">12</div><div class="ra-metric-label">Total</div></div>
+  <div class="ra-stat-list">
+    <div class="ra-stat-row">
+      <span class="ra-stat-label"><span class="ra-dot" style="background:var(--ra-accent-text);"></span><span>Open</span></span>
+      <span class="ra-stat-val is-accent">4</span>
+    </div>
+    <div class="ra-stat-row">
+      <span class="ra-stat-label"><span class="ra-dot" style="background:#38bdf8;"></span><span>Total</span></span>
+      <span class="ra-stat-val">12</span>
+    </div>
   </div>
 </div>
 
-<details class="ra-composer">
-  <summary>
+<div class="ra-widget">
+  <button class="ra-rail-action" type="button" data-ra-modal-open="myCreateModal">
     <span>Create new item</span>
-    <span class="ra-composer-plus">+</span>
-  </summary>
-  <form method="post" class="ra-composer-form">
+    <span class="ra-rail-action-plus">+</span>
+  </button>
+</div>
+
+<dialog class="ra-modal" id="myCreateModal" aria-labelledby="myCreateModalTitle">
+  <div class="ra-modal-head">
+    <h2 id="myCreateModalTitle">Create new item</h2>
+    <button class="ra-modal-close" type="button" data-ra-modal-close aria-label="Close">✕</button>
+  </div>
+  <form method="post">
     <!-- wp_nonce_field(...) -->
-    <input type="text" name="title" placeholder="Title..." required>
-    <textarea name="body" rows="3" required></textarea>
-    <button type="submit" name="my_submit" value="1" class="ra-btn-primary">Publish</button>
+    <div class="ra-modal-body">
+      <div class="ra-modal-field">
+        <label for="itemTitle">Title</label>
+        <input type="text" id="itemTitle" name="title" required>
+      </div>
+      <div class="ra-modal-field">
+        <label for="itemBody">Details</label>
+        <textarea id="itemBody" name="body" rows="5" required></textarea>
+      </div>
+    </div>
+    <div class="ra-modal-foot">
+      <button class="ra-btn-ghost" type="button" data-ra-modal-close>Cancel</button>
+      <button type="submit" name="my_submit" value="1" class="ra-btn-solid">Publish</button>
+    </div>
   </form>
-</details>
+</dialog>
 ```
 
 ### Step E: Portal Extension Hooks Reference

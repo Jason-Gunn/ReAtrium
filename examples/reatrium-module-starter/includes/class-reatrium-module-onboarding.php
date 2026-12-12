@@ -266,7 +266,7 @@ class ReAtrium_Module_Onboarding extends ReAtrium_Abstract_Module {
 	}
 
 	/**
-	 * Right Rail: AI Onboarding Plan Generator widget.
+	 * Right Rail: Top action button (opens modal) + At a Glance list.
 	 */
 	public function render_right_rail(): void {
 		$departments = (array) get_option( 'reatrium_departments', [ 'General', 'Operations', 'IT', 'HR', 'Sales' ] );
@@ -278,39 +278,65 @@ class ReAtrium_Module_Onboarding extends ReAtrium_Abstract_Module {
 			'reatrium_internal_query' => true,
 		] ) );
 		?>
+		<?php if ( current_user_can( 'edit_posts' ) ) : ?>
+			<div class="ra-widget">
+				<button class="ra-btn-primary" type="button" data-ra-modal-open="raOnboardModal">
+					✨ <?php esc_html_e( 'Generate onboarding plan', 'reatrium-onboarding' ); ?>
+				</button>
+				<p class="ra-widget-desc"><?php esc_html_e( 'Draft a Day 1, Week 1, and 30-day checklist with AI.', 'reatrium-onboarding' ); ?></p>
+			</div>
+		<?php endif; ?>
+
 		<div class="ra-widget">
 			<h3><?php esc_html_e( 'At a glance', 'reatrium-onboarding' ); ?></h3>
-			<div class="ra-metrics is-two">
-				<div>
-					<div class="ra-metric-num is-accent"><?php echo esc_html( (string) $total_plans ); ?></div>
-					<div class="ra-metric-label"><?php esc_html_e( 'Active plans', 'reatrium-onboarding' ); ?></div>
+			<div class="ra-stat-list">
+				<div class="ra-stat-row">
+					<span class="ra-stat-label">
+						<span class="ra-dot" style="background:var(--ra-accent-text);"></span>
+						<span><?php esc_html_e( 'Active plans', 'reatrium-onboarding' ); ?></span>
+					</span>
+					<span class="ra-stat-val is-accent"><?php echo esc_html( (string) $total_plans ); ?></span>
 				</div>
-				<div>
-					<div class="ra-metric-num"><?php echo esc_html( (string) count( $departments ) ); ?></div>
-					<div class="ra-metric-label"><?php esc_html_e( 'Departments', 'reatrium-onboarding' ); ?></div>
+				<div class="ra-stat-row">
+					<span class="ra-stat-label">
+						<span class="ra-dot" style="background:#38bdf8;"></span>
+						<span><?php esc_html_e( 'Departments', 'reatrium-onboarding' ); ?></span>
+					</span>
+					<span class="ra-stat-val"><?php echo esc_html( (string) count( $departments ) ); ?></span>
 				</div>
 			</div>
 		</div>
 
 		<?php if ( current_user_can( 'edit_posts' ) ) : ?>
-			<details class="ra-composer" open>
-				<summary>
-					<span>✨ <?php esc_html_e( 'Generate onboarding plan', 'reatrium-onboarding' ); ?></span>
-					<span class="ra-composer-plus">+</span>
-				</summary>
-				<form method="post" class="ra-composer-form">
+			<dialog class="ra-modal" id="raOnboardModal" aria-labelledby="raOnboardModalTitle">
+				<div class="ra-modal-head">
+					<h2 id="raOnboardModalTitle">✨ <?php esc_html_e( 'Generate new-hire onboarding plan', 'reatrium-onboarding' ); ?></h2>
+					<button class="ra-modal-close" type="button" data-ra-modal-close aria-label="<?php esc_attr_e( 'Close', 'reatrium-onboarding' ); ?>">✕</button>
+				</div>
+				<form method="post">
 					<?php wp_nonce_field( 'reatrium_onboard_nonce' ); ?>
-					<input type="text" name="onboard_role" required placeholder="<?php esc_attr_e( 'Role title (e.g. Systems Admin)', 'reatrium-onboarding' ); ?>">
-					<select name="onboard_dept">
-						<?php foreach ( $departments as $d ) : ?>
-							<option value="<?php echo esc_attr( $d ); ?>"><?php echo esc_html( $d ); ?></option>
-						<?php endforeach; ?>
-					</select>
-					<button type="submit" name="reatrium_create_onboard" value="1" class="ra-btn-primary">
-						✨ <?php esc_html_e( 'Generate & save plan', 'reatrium-onboarding' ); ?>
-					</button>
+					<div class="ra-modal-body">
+						<div class="ra-modal-field">
+							<label for="raOnboardRole"><?php esc_html_e( 'Role title', 'reatrium-onboarding' ); ?></label>
+							<input type="text" id="raOnboardRole" name="onboard_role" required placeholder="<?php esc_attr_e( 'e.g. Account Executive or Systems Admin', 'reatrium-onboarding' ); ?>">
+						</div>
+						<div class="ra-modal-field">
+							<label for="raOnboardDept"><?php esc_html_e( 'Department', 'reatrium-onboarding' ); ?></label>
+							<select id="raOnboardDept" name="onboard_dept">
+								<?php foreach ( $departments as $d ) : ?>
+									<option value="<?php echo esc_attr( $d ); ?>"><?php echo esc_html( $d ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</div>
+					</div>
+					<div class="ra-modal-foot">
+						<button class="ra-btn-ghost" type="button" data-ra-modal-close><?php esc_html_e( 'Cancel', 'reatrium-onboarding' ); ?></button>
+						<button type="submit" name="reatrium_create_onboard" value="1" class="ra-btn-solid">
+							✨ <?php esc_html_e( 'Generate & save plan', 'reatrium-onboarding' ); ?>
+						</button>
+					</div>
 				</form>
-			</details>
+			</dialog>
 		<?php endif; ?>
 		<?php
 	}

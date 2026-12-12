@@ -260,6 +260,11 @@ class ReAtrium_Module_Directory extends ReAtrium_Abstract_Module {
 	 */
 	public function render_right_rail(): void {
 		$departments = (array) get_option( 'reatrium_departments', [ 'General', 'Operations', 'IT', 'HR', 'Sales' ] );
+		$total_users = count( get_users( [
+			'role__in' => ReAtrium_Isolation::allowed_roles(),
+			'number'   => 100,
+			'fields'   => 'ID',
+		] ) );
 		$me_id       = get_current_user_id();
 		$my_title    = (string) get_user_meta( $me_id, 'reatrium_job_title', true );
 		$my_dept     = (string) get_user_meta( $me_id, 'reatrium_department', true );
@@ -267,15 +272,14 @@ class ReAtrium_Module_Directory extends ReAtrium_Abstract_Module {
 		$my_skills   = (string) get_user_meta( $me_id, 'reatrium_skills', true );
 		?>
 		<div class="ra-widget">
-			<h3><?php esc_html_e( 'Find the right person', 'reatrium' ); ?></h3>
-			<p class="ra-widget-desc"><?php esc_html_e( 'Ask AI who owns a tool, process, or topic across the team.', 'reatrium' ); ?></p>
-			<form method="post" style="display:flex;flex-direction:column;gap:8px;">
+			<form method="post" style="display:flex;flex-direction:column;gap:8px;margin:0;">
 				<?php wp_nonce_field( 'reatrium_directory_nonce' ); ?>
-				<input type="text" name="expert_query" class="ra-input" value="<?php echo esc_attr( $this->expert_query ); ?>" placeholder="<?php esc_attr_e( 'e.g. AWS billing or onboarding?', 'reatrium' ); ?>" required>
+				<input type="text" name="expert_query" class="ra-input" value="<?php echo esc_attr( $this->expert_query ); ?>" placeholder="<?php esc_attr_e( 'Who handles AWS, payroll...?', 'reatrium' ); ?>" required>
 				<button type="submit" name="reatrium_find_expert" value="1" class="ra-btn-primary">
-					✨ <?php esc_html_e( 'Ask AI', 'reatrium' ); ?>
+					✨ <?php esc_html_e( 'Find internal expert', 'reatrium' ); ?>
 				</button>
 			</form>
+			<p class="ra-widget-desc"><?php esc_html_e( 'Match a topic or tool to the right teammate.', 'reatrium' ); ?></p>
 			<?php if ( is_array( $this->expert_result ) ) : ?>
 				<div class="reatrium-ai-box">
 					<?php echo wp_kses_post( wpautop( esc_html( $this->expert_result['recommendation'] ) ) ); ?>
@@ -283,27 +287,73 @@ class ReAtrium_Module_Directory extends ReAtrium_Abstract_Module {
 			<?php endif; ?>
 		</div>
 
-		<details class="ra-composer">
-			<summary>
+		<div class="ra-widget">
+			<h3><?php esc_html_e( 'At a glance', 'reatrium' ); ?></h3>
+			<div class="ra-stat-list">
+				<div class="ra-stat-row">
+					<span class="ra-stat-label">
+						<span class="ra-dot" style="background:var(--ra-accent-text);"></span>
+						<span><?php esc_html_e( 'Team members', 'reatrium' ); ?></span>
+					</span>
+					<span class="ra-stat-val is-accent"><?php echo esc_html( (string) $total_users ); ?></span>
+				</div>
+				<div class="ra-stat-row">
+					<span class="ra-stat-label">
+						<span class="ra-dot" style="background:#38bdf8;"></span>
+						<span><?php esc_html_e( 'Departments', 'reatrium' ); ?></span>
+					</span>
+					<span class="ra-stat-val"><?php echo esc_html( (string) count( $departments ) ); ?></span>
+				</div>
+			</div>
+		</div>
+
+		<div class="ra-widget">
+			<button class="ra-rail-action" type="button" data-ra-modal-open="raEditProfileModal">
 				<span><?php esc_html_e( 'Edit my directory profile', 'reatrium' ); ?></span>
-				<span class="ra-composer-plus">+</span>
-			</summary>
-			<form method="post" class="ra-composer-form">
+				<span class="ra-rail-action-plus">+</span>
+			</button>
+		</div>
+
+		<dialog class="ra-modal" id="raEditProfileModal" aria-labelledby="raEditProfileTitle">
+			<div class="ra-modal-head">
+				<h2 id="raEditProfileTitle"><?php esc_html_e( 'Edit my directory profile', 'reatrium' ); ?></h2>
+				<button class="ra-modal-close" type="button" data-ra-modal-close aria-label="<?php esc_attr_e( 'Close', 'reatrium' ); ?>">✕</button>
+			</div>
+			<form method="post">
 				<?php wp_nonce_field( 'reatrium_my_profile_nonce' ); ?>
-				<input type="text" name="my_job_title" value="<?php echo esc_attr( $my_title ); ?>" placeholder="<?php esc_attr_e( 'Job title (e.g. Operations Manager)', 'reatrium' ); ?>">
-				<select name="my_department">
-					<option value=""><?php esc_html_e( '— Department —', 'reatrium' ); ?></option>
-					<?php foreach ( $departments as $d ) : ?>
-						<option value="<?php echo esc_attr( $d ); ?>" <?php selected( $my_dept, $d ); ?>><?php echo esc_html( $d ); ?></option>
-					<?php endforeach; ?>
-				</select>
-				<input type="text" name="my_location" value="<?php echo esc_attr( $my_location ); ?>" placeholder="<?php esc_attr_e( 'Location / Time Zone', 'reatrium' ); ?>">
-				<input type="text" name="my_skills" value="<?php echo esc_attr( $my_skills ); ?>" placeholder="<?php esc_attr_e( 'Skills (e.g. AWS, Payroll, WP)', 'reatrium' ); ?>">
-				<button type="submit" name="reatrium_update_my_profile" value="1" class="ra-btn-primary">
-					<?php esc_html_e( 'Save profile', 'reatrium' ); ?>
-				</button>
+				<div class="ra-modal-body">
+					<div class="ra-modal-field">
+						<label for="raMyTitle"><?php esc_html_e( 'Job title', 'reatrium' ); ?></label>
+						<input type="text" id="raMyTitle" name="my_job_title" value="<?php echo esc_attr( $my_title ); ?>" placeholder="<?php esc_attr_e( 'e.g. Operations Manager', 'reatrium' ); ?>">
+					</div>
+					<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+						<div class="ra-modal-field">
+							<label for="raMyDept"><?php esc_html_e( 'Department', 'reatrium' ); ?></label>
+							<select id="raMyDept" name="my_department">
+								<option value=""><?php esc_html_e( '— Select —', 'reatrium' ); ?></option>
+								<?php foreach ( $departments as $d ) : ?>
+									<option value="<?php echo esc_attr( $d ); ?>" <?php selected( $my_dept, $d ); ?>><?php echo esc_html( $d ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</div>
+						<div class="ra-modal-field">
+							<label for="raMyLoc"><?php esc_html_e( 'Location / Time Zone', 'reatrium' ); ?></label>
+							<input type="text" id="raMyLoc" name="my_location" value="<?php echo esc_attr( $my_location ); ?>" placeholder="<?php esc_attr_e( 'e.g. Austin, TX (CT)', 'reatrium' ); ?>">
+						</div>
+					</div>
+					<div class="ra-modal-field">
+						<label for="raMySkills"><?php esc_html_e( 'Skills & responsibilities', 'reatrium' ); ?></label>
+						<input type="text" id="raMySkills" name="my_skills" value="<?php echo esc_attr( $my_skills ); ?>" placeholder="<?php esc_attr_e( 'e.g. AWS, Payroll, Onboarding, WordPress', 'reatrium' ); ?>">
+					</div>
+				</div>
+				<div class="ra-modal-foot">
+					<button class="ra-btn-ghost" type="button" data-ra-modal-close><?php esc_html_e( 'Cancel', 'reatrium' ); ?></button>
+					<button type="submit" name="reatrium_update_my_profile" value="1" class="ra-btn-solid">
+						<?php esc_html_e( 'Save profile', 'reatrium' ); ?>
+					</button>
+				</div>
 			</form>
-		</details>
+		</dialog>
 		<?php
 	}
 

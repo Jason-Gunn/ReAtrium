@@ -334,12 +334,10 @@ class ReAtrium_Module_Announcements extends ReAtrium_Abstract_Module {
 		}
 		?>
 		<div class="ra-widget">
-			<h3><?php esc_html_e( 'Catch me up', 'reatrium' ); ?></h3>
-			<p class="ra-widget-desc"><?php esc_html_e( 'An AI summary of company updates from the last 14 days.', 'reatrium' ); ?></p>
-			<form method="post">
+			<form method="post" style="margin:0;">
 				<?php wp_nonce_field( 'reatrium_digest_nonce' ); ?>
 				<button type="submit" name="reatrium_catch_me_up" value="1" class="ra-btn-primary">
-					✨ <?php esc_html_e( 'Generate digest', 'reatrium' ); ?>
+					✨ <?php esc_html_e( 'Generate last 14 day digest', 'reatrium' ); ?>
 				</button>
 			</form>
 			<?php if ( is_array( $this->digest_result ) ) : ?>
@@ -351,47 +349,77 @@ class ReAtrium_Module_Announcements extends ReAtrium_Abstract_Module {
 
 		<div class="ra-widget">
 			<h3><?php esc_html_e( 'At a glance', 'reatrium' ); ?></h3>
-			<div class="ra-metrics">
-				<div>
-					<div class="ra-metric-num is-accent"><?php echo esc_html( (string) $waiting ); ?></div>
-					<div class="ra-metric-label"><?php esc_html_e( 'Waiting on you', 'reatrium' ); ?></div>
+			<div class="ra-stat-list">
+				<div class="ra-stat-row">
+					<span class="ra-stat-label">
+						<span class="ra-dot" style="background:var(--ra-accent-text);"></span>
+						<span><?php esc_html_e( 'Waiting on you', 'reatrium' ); ?></span>
+					</span>
+					<span class="ra-stat-val is-accent"><?php echo esc_html( (string) $waiting ); ?></span>
 				</div>
-				<div>
-					<div class="ra-metric-num"><?php echo esc_html( (string) count( $pinned_ids ) ); ?></div>
-					<div class="ra-metric-label"><?php esc_html_e( 'Pinned', 'reatrium' ); ?></div>
+				<div class="ra-stat-row">
+					<span class="ra-stat-label">
+						<span class="ra-dot" style="background:#38bdf8;"></span>
+						<span><?php esc_html_e( 'Pinned', 'reatrium' ); ?></span>
+					</span>
+					<span class="ra-stat-val"><?php echo esc_html( (string) count( $pinned_ids ) ); ?></span>
 				</div>
-				<div>
-					<div class="ra-metric-num"><?php echo esc_html( (string) count( $recent_ids ) ); ?></div>
-					<div class="ra-metric-label"><?php esc_html_e( 'Updates in 14 days', 'reatrium' ); ?></div>
+				<div class="ra-stat-row">
+					<span class="ra-stat-label">
+						<span class="ra-dot" style="background:#94a3b8;"></span>
+						<span><?php esc_html_e( 'Updates in 14 days', 'reatrium' ); ?></span>
+					</span>
+					<span class="ra-stat-val"><?php echo esc_html( (string) count( $recent_ids ) ); ?></span>
 				</div>
 			</div>
 		</div>
 
 		<?php if ( current_user_can( 'publish_posts' ) ) : ?>
-			<details class="ra-composer">
-				<summary>
+			<div class="ra-widget">
+				<button class="ra-rail-action" type="button" data-ra-modal-open="raAnnounceModal">
 					<span><?php esc_html_e( 'Post a company announcement', 'reatrium' ); ?></span>
-					<span class="ra-composer-plus">+</span>
-				</summary>
-				<form method="post" class="ra-composer-form">
+					<span class="ra-rail-action-plus">+</span>
+				</button>
+			</div>
+
+			<dialog class="ra-modal" id="raAnnounceModal" aria-labelledby="raAnnounceModalTitle">
+				<div class="ra-modal-head">
+					<h2 id="raAnnounceModalTitle"><?php esc_html_e( 'Post a company announcement', 'reatrium' ); ?></h2>
+					<button class="ra-modal-close" type="button" data-ra-modal-close aria-label="<?php esc_attr_e( 'Close', 'reatrium' ); ?>">✕</button>
+				</div>
+				<form method="post">
 					<?php wp_nonce_field( 'reatrium_announce_nonce' ); ?>
-					<input type="text" name="announce_title" placeholder="<?php esc_attr_e( 'Announcement title...', 'reatrium' ); ?>" required>
-					<div style="display:flex;gap:8px;align-items:center;">
-						<select name="announce_dept" style="flex:1;">
-							<?php foreach ( $departments as $dept ) : ?>
-								<option value="<?php echo esc_attr( $dept ); ?>"><?php echo esc_html( $dept ); ?></option>
-							<?php endforeach; ?>
-						</select>
-						<label style="display:flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap;">
-							<input type="checkbox" name="announce_pinned" value="1" style="width:auto;"> <?php esc_html_e( 'Pin', 'reatrium' ); ?>
-						</label>
+					<div class="ra-modal-body">
+						<div class="ra-modal-field">
+							<label for="raAnnounceTitle"><?php esc_html_e( 'Announcement title', 'reatrium' ); ?></label>
+							<input type="text" id="raAnnounceTitle" name="announce_title" placeholder="<?php esc_attr_e( 'e.g. Q1 Product Roadmap & Kickoff', 'reatrium' ); ?>" required>
+						</div>
+						<div style="display:grid;grid-template-columns:1fr auto;gap:14px;align-items:end;">
+							<div class="ra-modal-field">
+								<label for="raAnnounceDept"><?php esc_html_e( 'Audience / Department', 'reatrium' ); ?></label>
+								<select id="raAnnounceDept" name="announce_dept">
+									<?php foreach ( $departments as $dept ) : ?>
+										<option value="<?php echo esc_attr( $dept ); ?>"><?php echo esc_html( $dept ); ?></option>
+									<?php endforeach; ?>
+								</select>
+							</div>
+							<label style="display:inline-flex;align-items:center;gap:7px;font-size:13px;padding-bottom:9px;cursor:pointer;white-space:nowrap;">
+								<input type="checkbox" name="announce_pinned" value="1" style="width:auto;"> <?php esc_html_e( 'Pin & require ack', 'reatrium' ); ?>
+							</label>
+						</div>
+						<div class="ra-modal-field">
+							<label for="raAnnounceBody"><?php esc_html_e( 'Message', 'reatrium' ); ?></label>
+							<textarea id="raAnnounceBody" name="announce_content" rows="5" placeholder="<?php esc_attr_e( 'Write your update for the team...', 'reatrium' ); ?>" required></textarea>
+						</div>
 					</div>
-					<textarea name="announce_content" rows="3" placeholder="<?php esc_attr_e( 'Write your announcement...', 'reatrium' ); ?>" required></textarea>
-					<button type="submit" name="reatrium_post_announce" value="1" class="ra-btn-primary">
-						<?php esc_html_e( 'Publish', 'reatrium' ); ?>
-					</button>
+					<div class="ra-modal-foot">
+						<button class="ra-btn-ghost" type="button" data-ra-modal-close><?php esc_html_e( 'Cancel', 'reatrium' ); ?></button>
+						<button type="submit" name="reatrium_post_announce" value="1" class="ra-btn-solid">
+							<?php esc_html_e( 'Publish announcement', 'reatrium' ); ?>
+						</button>
+					</div>
 				</form>
-			</details>
+			</dialog>
 		<?php endif; ?>
 		<?php
 	}

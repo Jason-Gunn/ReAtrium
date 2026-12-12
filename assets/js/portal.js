@@ -159,7 +159,32 @@
 		});
 	});
 
-	// 6. Whole-Intranet Live Global Search
+	// 6. Native <dialog> Modals (shared across ReAtrium & AIGIS)
+	document.querySelectorAll('[data-ra-modal-open]').forEach(function (btn) {
+		btn.addEventListener('click', function () {
+			var target = document.getElementById(btn.getAttribute('data-ra-modal-open'));
+			if (target && typeof target.showModal === 'function') {
+				closeAllPopovers();
+				target.showModal();
+			}
+		});
+	});
+
+	document.querySelectorAll('dialog.ra-modal').forEach(function (dialog) {
+		dialog.querySelectorAll('[data-ra-modal-close]').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				dialog.close();
+			});
+		});
+		dialog.addEventListener('click', function (e) {
+			if (e.target === dialog) dialog.close();
+		});
+		if (dialog.hasAttribute('data-ra-modal-auto-open') && typeof dialog.showModal === 'function') {
+			dialog.showModal();
+		}
+	});
+
+	// 7. Whole-Intranet Live Global Search
 	var searchWrap = document.getElementById('raGlobalSearch');
 	var searchInput = document.getElementById('raSearchInput');
 	var searchDropdown = document.getElementById('raSearchDropdown');

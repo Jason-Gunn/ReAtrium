@@ -282,49 +282,82 @@ class ReAtrium_Module_Requests extends ReAtrium_Abstract_Module {
 		$departments = (array) get_option( 'reatrium_departments', [ 'IT', 'HR', 'Operations' ] );
 		?>
 		<div class="ra-widget">
+			<button class="ra-btn-primary" type="button" data-ra-modal-open="raSubmitRequestModal">
+				+ <?php esc_html_e( 'Submit an internal request', 'reatrium' ); ?>
+			</button>
+			<p class="ra-widget-desc"><?php esc_html_e( 'New tickets are automatically routed and triaged with AI.', 'reatrium' ); ?></p>
+		</div>
+
+		<div class="ra-widget">
 			<h3><?php esc_html_e( 'At a glance', 'reatrium' ); ?></h3>
-			<div class="ra-metrics">
-				<div>
-					<div class="ra-metric-num is-accent"><?php echo esc_html( (string) $counts['open'] ); ?></div>
-					<div class="ra-metric-label"><?php esc_html_e( 'Open', 'reatrium' ); ?></div>
+			<div class="ra-stat-list">
+				<div class="ra-stat-row">
+					<span class="ra-stat-label">
+						<span class="ra-dot" style="background:<?php echo esc_attr( ReAtrium_Portal::dept_color( 'open' ) ); ?>;"></span>
+						<span><?php esc_html_e( 'Open', 'reatrium' ); ?></span>
+					</span>
+					<span class="ra-stat-val is-accent"><?php echo esc_html( (string) $counts['open'] ); ?></span>
 				</div>
-				<div>
-					<div class="ra-metric-num"><?php echo esc_html( (string) $counts['in_progress'] ); ?></div>
-					<div class="ra-metric-label"><?php esc_html_e( 'In progress', 'reatrium' ); ?></div>
+				<div class="ra-stat-row">
+					<span class="ra-stat-label">
+						<span class="ra-dot" style="background:<?php echo esc_attr( ReAtrium_Portal::dept_color( 'in_progress' ) ); ?>;"></span>
+						<span><?php esc_html_e( 'In progress', 'reatrium' ); ?></span>
+					</span>
+					<span class="ra-stat-val"><?php echo esc_html( (string) $counts['in_progress'] ); ?></span>
 				</div>
-				<div>
-					<div class="ra-metric-num"><?php echo esc_html( (string) $counts['resolved'] ); ?></div>
-					<div class="ra-metric-label"><?php esc_html_e( 'Resolved', 'reatrium' ); ?></div>
+				<div class="ra-stat-row">
+					<span class="ra-stat-label">
+						<span class="ra-dot" style="background:<?php echo esc_attr( ReAtrium_Portal::dept_color( 'resolved' ) ); ?>;"></span>
+						<span><?php esc_html_e( 'Resolved', 'reatrium' ); ?></span>
+					</span>
+					<span class="ra-stat-val"><?php echo esc_html( (string) $counts['resolved'] ); ?></span>
 				</div>
 			</div>
 		</div>
 
-		<details class="ra-composer" open>
-			<summary>
-				<span><?php esc_html_e( 'Submit an internal request', 'reatrium' ); ?></span>
-				<span class="ra-composer-plus">+</span>
-			</summary>
-			<form method="post" class="ra-composer-form">
+		<dialog class="ra-modal" id="raSubmitRequestModal" aria-labelledby="raSubmitRequestTitle">
+			<div class="ra-modal-head">
+				<h2 id="raSubmitRequestTitle"><?php esc_html_e( 'Submit an internal request', 'reatrium' ); ?></h2>
+				<button class="ra-modal-close" type="button" data-ra-modal-close aria-label="<?php esc_attr_e( 'Close', 'reatrium' ); ?>">✕</button>
+			</div>
+			<form method="post">
 				<?php wp_nonce_field( 'reatrium_request_nonce' ); ?>
-				<input type="text" name="req_title" required placeholder="<?php esc_attr_e( 'Subject (e.g. Figma seat or charger)', 'reatrium' ); ?>">
-				<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-					<select name="req_dept">
-						<?php foreach ( $departments as $d ) : ?>
-							<option value="<?php echo esc_attr( $d ); ?>"><?php echo esc_html( $d ); ?></option>
-						<?php endforeach; ?>
-					</select>
-					<select name="req_priority">
-						<option value="low"><?php esc_html_e( 'Low', 'reatrium' ); ?></option>
-						<option value="medium" selected><?php esc_html_e( 'Medium', 'reatrium' ); ?></option>
-						<option value="high"><?php esc_html_e( 'High', 'reatrium' ); ?></option>
-					</select>
+				<div class="ra-modal-body">
+					<div class="ra-modal-field">
+						<label for="raReqTitle"><?php esc_html_e( 'Subject', 'reatrium' ); ?></label>
+						<input type="text" id="raReqTitle" name="req_title" required placeholder="<?php esc_attr_e( 'e.g. Need Figma seat or laptop charger', 'reatrium' ); ?>">
+					</div>
+					<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+						<div class="ra-modal-field">
+							<label for="raReqDept"><?php esc_html_e( 'Department', 'reatrium' ); ?></label>
+							<select id="raReqDept" name="req_dept">
+								<?php foreach ( $departments as $d ) : ?>
+									<option value="<?php echo esc_attr( $d ); ?>"><?php echo esc_html( $d ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</div>
+						<div class="ra-modal-field">
+							<label for="raReqPriority"><?php esc_html_e( 'Priority', 'reatrium' ); ?></label>
+							<select id="raReqPriority" name="req_priority">
+								<option value="low"><?php esc_html_e( 'Low', 'reatrium' ); ?></option>
+								<option value="medium" selected><?php esc_html_e( 'Medium', 'reatrium' ); ?></option>
+								<option value="high"><?php esc_html_e( 'High', 'reatrium' ); ?></option>
+							</select>
+						</div>
+					</div>
+					<div class="ra-modal-field">
+						<label for="raReqDesc"><?php esc_html_e( 'Details', 'reatrium' ); ?></label>
+						<textarea id="raReqDesc" name="req_desc" rows="5" required placeholder="<?php esc_attr_e( 'Describe what you need...', 'reatrium' ); ?>"></textarea>
+					</div>
 				</div>
-				<textarea name="req_desc" rows="3" required placeholder="<?php esc_attr_e( 'Describe what you need...', 'reatrium' ); ?>"></textarea>
-				<button type="submit" name="reatrium_submit_request" value="1" class="ra-btn-primary">
-					<?php esc_html_e( 'Submit request', 'reatrium' ); ?>
-				</button>
+				<div class="ra-modal-foot">
+					<button class="ra-btn-ghost" type="button" data-ra-modal-close><?php esc_html_e( 'Cancel', 'reatrium' ); ?></button>
+					<button type="submit" name="reatrium_submit_request" value="1" class="ra-btn-solid">
+						<?php esc_html_e( 'Submit request', 'reatrium' ); ?>
+					</button>
+				</div>
 			</form>
-		</details>
+		</dialog>
 		<?php
 	}
 
