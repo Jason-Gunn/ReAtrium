@@ -38,6 +38,16 @@ ReAtrium ships with a complete set of core modules, all sharing a consistent, re
 | 🎨 **Portal Theming & Presets** | 6 curated presets (*Midnight*, *Daylight*, *Nordic Slate*, *Evergreen*, *Warm Paper*, *High Contrast*), per-user theme sync, custom brand accents, and custom CSS. |
 | ✍️ **Public AI Drafter** | Optional public-zone content drafter strictly isolated from private intranet data and abilities. |
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/img/screenshots/reatrium-requests-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/img/screenshots/reatrium-requests-light.png">
+    <img src="assets/img/screenshots/reatrium-requests-light.png" alt="ReAtrium Requests &amp; Helpdesk module showing the 3-column Base UI, status filters, inline AI triage, and right-rail tools." width="100%">
+  </picture>
+  <br>
+  <sub><em>The 3-column Base UI in action: Requests &amp; Helpdesk with automated AI triage, status filters, and inline staff resolution.</em></sub>
+</p>
+
 ---
 
 ## Built as a Home for Your Custom Apps
@@ -58,11 +68,31 @@ add_action( 'reatrium_register_modules', function ( ReAtrium_Module_Registry $re
 
 > Want to see a complete working add-on? Check out [`examples/reatrium-module-starter/`](examples/reatrium-module-starter/), a ready-to-install **Employee Onboarding Checklists** module with AI plan generation, 3-column UI, and global search integration.
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/img/screenshots/reatrium-search-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/img/screenshots/reatrium-search-light.png">
+    <img src="assets/img/screenshots/reatrium-search-light.png" alt="ReAtrium global Ctrl K search returning live grouped results across Home &amp; Feed, Handbook &amp; AI, and AIGIS." width="100%">
+  </picture>
+  <br>
+  <sub><em>Global <code>Ctrl K</code> search spanning core modules and connected add-ons from one bar.</em></sub>
+</p>
+
 ---
 
 ## Enterprise-Grade AI Governance (Optional AIGIS Pairing)
 
 ReAtrium runs standalone out of the box using WordPress 7+ native AI (`wp_ai_client_prompt()` and `Settings → Connectors`). When paired with **[AIGIS](https://github.com/Jason-Gunn/aigis)** on the same site, ReAtrium automatically connects to AIGIS as its control plane, unlocking centralized agent registries, kill-switches, PII/DLP guardrails, zone enforcement, monthly budgets, and immutable audit trails across both core and custom modules.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/img/screenshots/reatrium-aigis-portal-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/img/screenshots/reatrium-aigis-portal-light.png">
+    <img src="assets/img/screenshots/reatrium-aigis-portal-light.png" alt="AIGIS AI Governance Control Plane embedded inside ReAtrium's 3-column portal at /intranet/aigis/." width="100%">
+  </picture>
+  <br>
+  <sub><em>AIGIS automatically plugs into <code>/intranet/aigis/</code>, inheriting your active ReAtrium theme and monitoring all enabled modules.</em></sub>
+</p>
 
 ---
 

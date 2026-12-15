@@ -2,6 +2,7 @@
 
 _resources/
 temp/
+/site/
 wp-config.php
 wp-config-local.php
 .env
