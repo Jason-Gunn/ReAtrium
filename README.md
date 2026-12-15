@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="assets/img/reatrium-github-header-hdmi.png" alt="ReAtrium for WordPress: The AI-native home for your team and your custom internal tools." width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/img/reatrium-github-header-hdmi.png">
+    <source media="(prefers-color-scheme: light)" srcset="assets/img/reatrium-github-header-hdmi-lm.png">
+    <img src="assets/img/reatrium-github-header-hdmi-lm.png" alt="ReAtrium for WordPress: The AI-native home for your team and your custom internal tools." width="100%">
+  </picture>
 </p>
 
 # ReAtrium
