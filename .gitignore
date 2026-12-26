@@ -3,6 +3,7 @@
 _resources/
 temp/
 /site/
+/reatrium/
 wp-config.php
 wp-config-local.php
 .env
